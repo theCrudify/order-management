@@ -107,6 +107,13 @@ if (apiDocsEnabled)
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Order Management v1"));
 }
 
+// The browser UI is static files under /app, served before authentication: the files are public, the API is not.
+app.UseBlazorFrameworkFiles("/app");
+app.UseStaticFiles();
+
+// Assets of referenced libraries are published at /_content, but the UI asks for them relative to /app/.
+app.UseStaticFiles("/app");
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -122,6 +129,10 @@ app.MapUserEndpoints();
 app.MapRoleEndpoints();
 app.MapProductEndpoints();
 app.MapOrderEndpoints();
+
+// Only /app/* falls back to the UI, so an unknown API path is still a 404 problem response.
+app.MapGet("/", () => Results.Redirect("/app/")).AllowAnonymous().ExcludeFromDescription();
+app.MapFallbackToFile("/app/{*path:nonfile}", "app/index.html").AllowAnonymous();
 
 if (AccountCommands.IsCommand(args))
 {

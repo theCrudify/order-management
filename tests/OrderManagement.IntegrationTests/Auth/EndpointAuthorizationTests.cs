@@ -13,6 +13,8 @@ public sealed class EndpointAuthorizationTests(IntegrationApiFactory factory)
 {
     private static readonly string[] s_anonymousAllowlist =
     [
+        // "" is the redirect from the site root to the UI; "/app/..." serves the UI's static start page.
+        "", "/app/{*path:nonfile}",
         "/auth/activate", "/auth/login", "/auth/refresh", "/auth/register", "/auth/reset-password", "/health/live", "/health/ready",
     ];
 

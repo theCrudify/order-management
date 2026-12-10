@@ -109,6 +109,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Stated explicitly so hosts other than the test projects (the load runner) find the application too.
         builder.UseContentRoot(RepoPaths.Resolve("src/Api"));
+
+        // Outside Development the host only serves published files; this points it at the UI's build output instead.
+        builder.UseStaticWebAssets();
         builder.UseSetting("ConnectionStrings:Default", Database.ConnectionString);
         builder.UseSetting("Auth:Jwt:SigningKey", _signingKey);
 
