@@ -28,7 +28,7 @@ public sealed partial class UserService(
     public async Task<PagedResponse<UserResponse>> SearchAsync(UserQueryParameters query, CancellationToken cancellationToken)
     {
         var page = await users.SearchAsync(query, cancellationToken);
-        return new PagedResponse<UserResponse>(page.Items, page.Page, page.PageSize, page.TotalCount, page.TotalPages);
+        return new PagedResponse<UserResponse>(page.Items, page.Page, page.PageSize, page.TotalItems, page.TotalPages);
     }
 
     public async Task<UserResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>

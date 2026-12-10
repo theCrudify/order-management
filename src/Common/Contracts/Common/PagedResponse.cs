@@ -1,3 +1,3 @@
 namespace OrderManagement.Contracts.Common;
 
-public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, long TotalCount, int TotalPages);
+public sealed record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, long TotalItems, int TotalPages);

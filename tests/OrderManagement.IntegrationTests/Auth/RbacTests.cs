@@ -114,13 +114,13 @@ public sealed class RbacTests(IntegrationApiFactory factory) : AuthTestBase(fact
 
         using var byRole = await admin.GetApiAsync("/users?role=Customer&pageSize=1");
         var page = await byRole.ReadAsync<Contracts.Common.PagedResponse<UserResponse>>();
-        page.TotalCount.ShouldBe(2);
+        page.TotalItems.ShouldBe(2);
         page.Items.Count.ShouldBe(1);
         page.TotalPages.ShouldBe(2);
         using var bySearch = await admin.GetApiAsync("/users?search=WAREHOUSE");
         (await bySearch.ReadAsync<Contracts.Common.PagedResponse<UserResponse>>()).Items.ShouldHaveSingleItem().Id.ShouldBe(TestUsers.Warehouse1.Id);
         using var wildcard = await admin.GetApiAsync("/users?search=%25");
-        (await wildcard.ReadAsync<Contracts.Common.PagedResponse<UserResponse>>()).TotalCount.ShouldBe(0);
+        (await wildcard.ReadAsync<Contracts.Common.PagedResponse<UserResponse>>()).TotalItems.ShouldBe(0);
 
         await admin.PutApiAsync($"/users/{TestUsers.CustomerA.Id}", new UpdateUserRequest(TestUsers.CustomerB.Email, "Clash"))
             .ShouldBeProblemAsync(HttpStatusCode.Conflict, ErrorCodes.DuplicateResource);
