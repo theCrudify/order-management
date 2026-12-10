@@ -1,0 +1,28 @@
+# Render Blueprint: one free web service running the Dockerfile. The database is an existing Supabase project.
+services:
+  - type: web
+    name: order-management
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # live, not ready: a short database hiccup should not make the platform restart the instance.
+    healthCheckPath: /health/live
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8080"
+      # TLS ends at Render's proxy; this makes the app see the original scheme and client address.
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      # Filled in on the Render dashboard, never in the repository.
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Auth__Jwt__SigningKey
+        generateValue: true
+      # A public demo: accounts come from seeding only.
+      - key: Auth__AllowSelfRegistration
+        value: "false"
+      - key: ApiDocs__Enabled
+        value: "true"
