@@ -46,6 +46,21 @@ Authorization: Bearer {{accessToken}}
 GET {{baseUrl}}/roles
 Authorization: Bearer {{accessToken}}
 
+### Products (supporting endpoints; needs products.read)
+GET {{baseUrl}}/products?name=product&page=1&pageSize=20
+Authorization: Bearer {{accessToken}}
+
+### Product X, the stock-15 product used by the concurrency scenario
+GET {{baseUrl}}/products/10000000-0000-0000-0000-000000000001
+Authorization: Bearer {{accessToken}}
+
+### Restock (needs products.restock: sign in as warehouse1@demo.local)
+POST {{baseUrl}}/products/10000000-0000-0000-0000-000000000001/restock
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "quantity": 10 }
+
 ### Without a token: 401 UNAUTHENTICATED in the shared problem+json shape
 GET {{baseUrl}}/users
 
