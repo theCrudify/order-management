@@ -23,16 +23,6 @@ public sealed partial class OrderService(
     TimeProvider clock,
     ILogger<OrderService> logger)
 {
-    public async Task<OrderResponse> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-
-        // Everything that can be rejected without touching stock is checked before the transaction opens,
-        // so the transaction holds row locks only for the deductions and the insert.
-        await EnsureMayOrderForAsync(request.CustomerId, cancellationToken);
-        return await unitOfWork.ExecuteInTransactionAsync(ct => CreateWithinTransactionAsync(request, ct), cancellationToken);
-    }
-
     /// <summary>
     /// Deducts stock and stores the order. Must run inside a transaction opened by the caller: if any item
     /// cannot be fulfilled the exception rolls back the deductions already made for the other items.
@@ -40,6 +30,7 @@ public sealed partial class OrderService(
     public async Task<OrderResponse> CreateWithinTransactionAsync(CreateOrderRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await EnsureMayOrderForAsync(request.CustomerId, cancellationToken);
 
         // Same product twice is merged, and products are always locked in the same order. Two orders for
         // [P1, P2] and [P2, P1] would otherwise each hold one row lock and wait for the other: a deadlock.
@@ -79,17 +70,8 @@ public sealed partial class OrderService(
         return [.. order.StatusHistory.OrderBy(h => h.ChangedAt).ThenBy(h => h.Id).Select(h => h.ToResponse())];
     }
 
-    public Task<OrderResponse> CancelAsync(Guid id, int? ifMatchVersion, string? reason, CancellationToken cancellationToken) =>
-        ChangeStatusAsync(id, OrderStatus.Cancelled, ifMatchVersion, reason, cancellationToken);
-
     /// <summary>The single path for every status change, cancellation included.</summary>
-    public Task<OrderResponse> ChangeStatusAsync(Guid id, OrderStatus target, int? ifMatchVersion, string? reason, CancellationToken cancellationToken)
-    {
-        EnsureMayRequest(target);
-        return unitOfWork.ExecuteInTransactionAsync(ct => ChangeStatusWithinTransactionAsync(id, target, ifMatchVersion, reason, ct), cancellationToken);
-    }
-
-    /// <summary>Must run inside a transaction opened by the caller: the status update and the stock return commit together.</summary>
+    /// <remarks>Must run inside a transaction opened by the caller: the status update and the stock return commit together.</remarks>
     public async Task<OrderResponse> ChangeStatusWithinTransactionAsync(
         Guid id, OrderStatus target, int? ifMatchVersion, string? reason, CancellationToken cancellationToken)
     {

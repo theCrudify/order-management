@@ -1,6 +1,6 @@
-using System.Globalization;
 using OrderManagement.Api.Filters;
 using OrderManagement.Api.Security;
+using OrderManagement.Common.Application.Idempotency;
 using OrderManagement.Contracts.Common;
 using OrderManagement.Contracts.Products;
 using OrderManagement.Products.Application;
@@ -30,10 +30,10 @@ public static class ProductEndpoints
             .WithName("UpdateProduct").WithSummary("Change a product's name and price (never its stock)")
             .RequirePermission(Permissions.ProductsManage).WithValidation<UpdateProductRequest>()
             .Produces<ProductResponse>().ProducesProblem(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
-        group.MapPost("/{id:guid}/restock", async (Guid id, RestockProductRequest request, ProductService products, HttpContext http, CancellationToken ct) =>
-                WithETag(http, await products.RestockAsync(id, request, ct)))
+        group.MapPost("/{id:guid}/restock", RestockAsync)
             .WithName("RestockProduct").WithSummary("Add stock to a product")
             .RequirePermission(Permissions.ProductsRestock).WithValidation<RestockProductRequest>()
+            .WithIdempotency("products.restock:{id}", required: true)
             .Produces<ProductResponse>().ProducesProblem(StatusCodes.Status404NotFound);
         return app;
     }
@@ -44,9 +44,25 @@ public static class ProductEndpoints
         return Results.Created($"/products/{created.Id}", created);
     }
 
+    // Adding stock twice is not harmless, so a retry must be recognisable: the key is required.
+    private static async Task<IResult> RestockAsync(
+        Guid id, RestockProductRequest request, ProductService products, IdempotentExecutor executor, HttpContext http, CancellationToken ct)
+    {
+        var result = await executor.ExecuteAsync(
+            http.GetIdempotencyContext(),
+            request,
+            async token =>
+            {
+                var product = await products.RestockAsync(id, request, token);
+                return new OperationResult<ProductResponse>(StatusCodes.Status200OK, product, product.Id, Location: null, ETagHelper.Format(product.Version));
+            },
+            ct);
+        return result.ToHttpResult(http);
+    }
+
     private static ProductResponse WithETag(HttpContext http, ProductResponse product)
     {
-        http.Response.Headers.ETag = $"\"{product.Version.ToString(CultureInfo.InvariantCulture)}\"";
+        http.Response.Headers.ETag = ETagHelper.Format(product.Version);
         return product;
     }
 }

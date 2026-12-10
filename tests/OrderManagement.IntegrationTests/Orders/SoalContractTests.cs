@@ -11,7 +11,8 @@ namespace OrderManagement.IntegrationTests.Orders;
 
 /// <summary>
 /// The requests of the brief, written out as raw text exactly as a reviewer would send them: same paths,
-/// same field names, nothing extra in the body. If one of these fails, the API no longer matches the brief.
+/// same field names, nothing extra in the body. The only addition is the Idempotency-Key header on POST /orders,
+/// which the brief itself suggests. If one of these fails, the API no longer matches the brief.
 /// </summary>
 [Collection(ApiTests.Name)]
 public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBase(factory)
@@ -23,7 +24,7 @@ public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBa
     {
         using var client = await CustomerWithProductAsync();
 
-        using var response = await SendAsync(client, HttpMethod.Post, "/orders", CreateOrderBody());
+        using var response = await SendAsync(client, HttpMethod.Post, "/orders", CreateOrderBody(), idempotencyKey: Guid.NewGuid().ToString());
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var order = await ReadJsonAsync(response);
@@ -40,7 +41,7 @@ public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBa
     public async Task GetOrder_ById_Returns200_AndUnknownIdReturns404()
     {
         using var client = await CustomerWithProductAsync();
-        using var created = await SendAsync(client, HttpMethod.Post, "/orders", CreateOrderBody());
+        using var created = await SendAsync(client, HttpMethod.Post, "/orders", CreateOrderBody(), idempotencyKey: Guid.NewGuid().ToString());
         var id = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
 
         using var found = await SendAsync(client, HttpMethod.Get, $"/orders/{id}");
@@ -55,7 +56,7 @@ public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBa
     public async Task ListOrders_WithStatusCustomerDateRangeAndPaging_Returns200()
     {
         using var client = await CustomerWithProductAsync();
-        using var created = await SendAsync(client, HttpMethod.Post, "/orders", CreateOrderBody());
+        using var created = await SendAsync(client, HttpMethod.Post, "/orders", CreateOrderBody(), idempotencyKey: Guid.NewGuid().ToString());
         var id = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
 
         using var response = await SendAsync(
@@ -74,7 +75,7 @@ public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBa
     public async Task UpdateStatus_WithOnlyTheStatusField_Returns200()
     {
         using var customer = await CustomerWithProductAsync();
-        using var created = await SendAsync(customer, HttpMethod.Post, "/orders", CreateOrderBody());
+        using var created = await SendAsync(customer, HttpMethod.Post, "/orders", CreateOrderBody(), idempotencyKey: Guid.NewGuid().ToString());
         var id = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
         using var admin = await Factory.CreateClientAsAsync(TestUsers.Admin1);
 
@@ -88,7 +89,7 @@ public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBa
     public async Task CancelOrder_WithoutABody_Returns200_AndTheStockComesBack()
     {
         using var customer = await CustomerWithProductAsync();
-        using var created = await SendAsync(customer, HttpMethod.Post, "/orders", CreateOrderBody());
+        using var created = await SendAsync(customer, HttpMethod.Post, "/orders", CreateOrderBody(), idempotencyKey: Guid.NewGuid().ToString());
         var id = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
         (await StockAsync()).ShouldBe(5);
         using var admin = await Factory.CreateClientAsAsync(TestUsers.Admin1);
@@ -154,9 +155,14 @@ public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBa
         }
         """;
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string path, string? json = null)
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string path, string? json = null, string? idempotencyKey = null)
     {
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
+        if (idempotencyKey is not null)
+        {
+            request.Headers.Add("Idempotency-Key", idempotencyKey);
+        }
+
         if (json is not null)
         {
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
