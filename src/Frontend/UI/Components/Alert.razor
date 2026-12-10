@@ -1,0 +1,46 @@
+@inject IJSRuntime Js
+
+<div class="alert alert-@Severity" role="@(Severity == "error" ? "alert" : "status")" data-testid="@TestId">
+    @if (!string.IsNullOrEmpty(Title))
+    {
+        <strong class="alert-title">@Title</strong>
+    }
+    <div>@ChildContent</div>
+    @if (!string.IsNullOrEmpty(Reference))
+    {
+        <div class="alert-reference">
+            @ReferenceLabel: <code data-testid="alert-reference">@Reference</code>
+            <button type="button" class="btn btn-link" @onclick="CopyAsync">@(_copied ? "Tersalin" : "Salin")</button>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _copied;
+
+    /// <summary>error, warning, success or info.</summary>
+    [Parameter]
+    public string Severity { get; set; } = "info";
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>An ID the user can quote to support, shown with a copy button.</summary>
+    [Parameter]
+    public string? Reference { get; set; }
+
+    [Parameter]
+    public string ReferenceLabel { get; set; } = "ID referensi";
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    private async Task CopyAsync()
+    {
+        await Js.InvokeVoidAsync("navigator.clipboard.writeText", Reference);
+        _copied = true;
+    }
+}

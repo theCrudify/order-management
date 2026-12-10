@@ -1,0 +1,33 @@
+<div class="field @(string.IsNullOrEmpty(Error) ? null : "field-invalid")">
+    <label for="@For">@Label@(Required ? " *" : null)</label>
+    @ChildContent
+    @if (!string.IsNullOrEmpty(Help))
+    {
+        <small class="field-help">@Help</small>
+    }
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <small class="field-error" role="alert">@Error</small>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>The id of the input inside, so the label points at it.</summary>
+    [Parameter, EditorRequired]
+    public string For { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public string? Help { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

@@ -1,0 +1,45 @@
+@* A button that cannot be clicked twice: while its action runs it is disabled and shows a spinner. *@
+<button type="button" class="btn @Class" disabled="@(Disabled || _busy)" aria-busy="@(_busy ? "true" : "false")" data-testid="@TestId" @onclick="RunAsync">
+    @if (_busy)
+    {
+        <span class="spinner" aria-hidden="true"></span>
+    }
+    @ChildContent
+</button>
+
+@code {
+    private bool _busy;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public string Class { get; set; } = "btn-primary";
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    private async Task RunAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            await OnClick.InvokeAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -1,0 +1,19 @@
+<nav class="pager" aria-label="Halaman">
+    <span>@TotalItems data · halaman @Page dari @Math.Max(TotalPages, 1)</span>
+    <button type="button" class="btn" disabled="@(Page <= 1)" @onclick="() => OnPageChanged.InvokeAsync(Page - 1)">‹ Sebelumnya</button>
+    <button type="button" class="btn" disabled="@(Page >= TotalPages)" data-testid="pager-next" @onclick="() => OnPageChanged.InvokeAsync(Page + 1)">Berikutnya ›</button>
+</nav>
+
+@code {
+    [Parameter]
+    public int Page { get; set; } = 1;
+
+    [Parameter]
+    public int TotalPages { get; set; }
+
+    [Parameter]
+    public long TotalItems { get; set; }
+
+    [Parameter]
+    public EventCallback<int> OnPageChanged { get; set; }
+}

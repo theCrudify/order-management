@@ -1,0 +1,35 @@
+<div class="modal-backdrop" @onclick="OnClose"></div>
+<div class="modal" role="dialog" aria-modal="true" aria-label="@Title" tabindex="-1" data-testid="@TestId" @ref="_dialog" @onkeydown="OnKeyDownAsync">
+    <h2 class="modal-title">@Title</h2>
+    <div class="modal-body">@ChildContent</div>
+    <div class="modal-footer">@Footer</div>
+</div>
+
+@code {
+    private ElementReference _dialog;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? Footer { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public string? TestId { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await _dialog.FocusAsync();
+        }
+    }
+
+    private Task OnKeyDownAsync(KeyboardEventArgs e) => e.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+}

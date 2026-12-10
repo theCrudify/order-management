@@ -1,0 +1,44 @@
+@typeparam TItem
+
+<div class="table-wrap" data-testid="@TestId">
+    <table class="table">
+        <thead>
+            <tr>@Header</tr>
+        </thead>
+        <tbody>
+            @if (Items is null)
+            {
+                <tr><td class="table-state" colspan="99"><span class="spinner" aria-hidden="true"></span> Memuat…</td></tr>
+            }
+            else if (Items.Count == 0)
+            {
+                <tr><td class="table-state" colspan="99">@EmptyText</td></tr>
+            }
+            else
+            {
+                @foreach (var item in Items)
+                {
+                    <tr @key="item">@Row(item)</tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    /// <summary>Null while loading, empty when there is nothing to show.</summary>
+    [Parameter]
+    public IReadOnlyList<TItem>? Items { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment Header { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> Row { get; set; } = default!;
+
+    [Parameter]
+    public string EmptyText { get; set; } = "Tidak ada data.";
+
+    [Parameter]
+    public string? TestId { get; set; }
+}

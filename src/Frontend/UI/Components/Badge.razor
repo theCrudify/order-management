@@ -1,0 +1,10 @@
+<span class="badge badge-@Tone">@Text</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = string.Empty;
+
+    /// <summary>neutral, info, success, warning or danger.</summary>
+    [Parameter]
+    public string Tone { get; set; } = "neutral";
+}
