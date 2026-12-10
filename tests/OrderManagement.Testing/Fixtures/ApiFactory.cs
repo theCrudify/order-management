@@ -106,6 +106,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+
+        // Stated explicitly so hosts other than the test projects (the load runner) find the application too.
+        builder.UseContentRoot(RepoPaths.Resolve("src/Api"));
         builder.UseSetting("ConnectionStrings:Default", Database.ConnectionString);
         builder.UseSetting("Auth:Jwt:SigningKey", _signingKey);
 
