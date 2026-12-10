@@ -1,0 +1,45 @@
+@page "/login"
+@layout PublicLayout
+@inject AuthState Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Masuk · Order Management</PageTitle>
+<h1>Masuk</h1>
+<form class="card" @onsubmit="SignInAsync" @onsubmit:preventDefault>
+    <ApiErrorAlert Error="_error" />
+    <FormField Label="Email" For="email" Required>
+        <input id="email" type="email" autocomplete="username" @bind="_email" />
+    </FormField>
+    <FormField Label="Kata sandi" For="password" Required>
+        <input id="password" type="password" autocomplete="current-password" @bind="_password" />
+    </FormField>
+    <button type="submit" class="btn btn-primary" disabled="@_busy" data-testid="login-submit">Masuk</button>
+</form>
+<p class="muted">Punya token aktivasi? <a href="activate">Aktifkan akun</a> · <a href="reset-password">Atur ulang kata sandi</a></p>
+
+@code {
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private ApiError? _error;
+    private bool _busy;
+
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    private async Task SignInAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = await Auth.LoginAsync(_email.Trim(), _password);
+        _busy = false;
+        if (_error is null)
+        {
+            // Only ever a path inside this app, never an address taken from the query string as is.
+            Navigation.NavigateTo(ReturnUrl is { Length: > 0 } && !ReturnUrl.Contains("://", StringComparison.Ordinal) && !ReturnUrl.StartsWith('/') ? ReturnUrl : "orders");
+        }
+    }
+}

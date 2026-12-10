@@ -1,1 +1,12 @@
-<h1>Order Management</h1>
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(PublicLayout)">
+            <h1>Halaman tidak ditemukan</h1>
+            <p><a href="">Kembali ke daftar order</a></p>
+        </LayoutView>
+    </NotFound>
+</Router>

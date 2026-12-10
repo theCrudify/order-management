@@ -1,0 +1,8 @@
+<Alert Severity="warning" Title="Anda tidak berhak membuka halaman ini" TestId="no-access">
+    Halaman ini membutuhkan izin <code>@Permission</code>. Hubungi administrator bila Anda memerlukannya.
+</Alert>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Permission { get; set; } = string.Empty;
+}

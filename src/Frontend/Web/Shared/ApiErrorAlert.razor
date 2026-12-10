@@ -1,0 +1,35 @@
+@* Shows an API error the same way everywhere, always with the correlation ID so it can be traced in the logs. *@
+@if (Error is not null)
+{
+    <Alert Severity="error" Title="@Title" Reference="@Error.CorrelationId" ReferenceLabel="Correlation ID" TestId="api-error">
+        <span data-testid="api-error-message">@Message</span>
+        @ChildContent
+    </Alert>
+}
+
+@code {
+    [Parameter]
+    public ApiError? Error { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private string Title => Error!.Code switch
+    {
+        ErrorCodes.Forbidden => "Anda tidak punya hak untuk aksi ini",
+        ErrorCodes.ConcurrencyConflict => "Data baru saja diubah orang lain",
+        ErrorCodes.InsufficientStock => "Stok tidak cukup",
+        ErrorCodes.ValidationFailed => "Periksa kembali isian Anda",
+        _ => Error.Title,
+    };
+
+    private string Message => Error!.Code switch
+    {
+        ErrorCodes.Forbidden when Error.MetaText("requiredPermission") is { } permission => $"Izin yang dibutuhkan: {permission}.",
+        ErrorCodes.ConcurrencyConflict when Error.MetaText("lastChangedBy") is { } who =>
+            $"Order ini baru saja diubah oleh {who} (status sekarang: {Error.MetaText("currentStatus")}). Muat ulang untuk melihat keadaan terbaru.",
+        ErrorCodes.InvalidStatusTransition =>
+            $"{Error.Detail} Perubahan yang diizinkan dari status ini: {(Error.MetaText("allowedTransitions") is { Length: > 0 } allowed ? allowed : "tidak ada")}.",
+        _ => Error.Detail,
+    };
+}

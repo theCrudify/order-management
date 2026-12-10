@@ -1,0 +1,67 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AuthState Auth
+@inject NavigationManager Navigation
+
+@if (Auth.User is { } user)
+{
+    <header class="topbar">
+        <span class="brand">Order Management</span>
+        <nav aria-label="Menu utama">
+            <NavLink href="orders">Order</NavLink>
+            @if (Auth.Has(Permissions.ProductsRead))
+            {
+                <NavLink href="products">Produk</NavLink>
+            }
+            @if (Auth.Has(Permissions.UsersRead))
+            {
+                <NavLink href="admin/users">Pengguna</NavLink>
+            }
+            @if (Auth.Has(Permissions.RolesRead))
+            {
+                <NavLink href="admin/roles">Peran</NavLink>
+            }
+            <NavLink href="account">Akun</NavLink>
+        </nav>
+        <span class="who" data-testid="current-user">@user.FullName · @string.Join(", ", user.Roles)</span>
+        <button type="button" class="btn" data-testid="logout" @onclick="() => Auth.LogoutAsync()">Keluar</button>
+    </header>
+    <main>
+        @Body
+    </main>
+}
+else
+{
+    <main><p class="muted"><span class="spinner" aria-hidden="true"></span> Memuat…</p></main>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Auth.Changed += OnAuthChanged;
+        if (!Auth.IsRestored)
+        {
+            // After a reload the access token is gone from memory; the HttpOnly cookie gets a new one.
+            await Auth.RefreshAsync();
+        }
+
+        RedirectWhenSignedOut();
+    }
+
+    public void Dispose() => Auth.Changed -= OnAuthChanged;
+
+    private void OnAuthChanged(object? sender, EventArgs e)
+    {
+        RedirectWhenSignedOut();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void RedirectWhenSignedOut()
+    {
+        if (Auth.IsRestored && Auth.User is null)
+        {
+            var here = Navigation.ToBaseRelativePath(Navigation.Uri);
+            Navigation.NavigateTo(here.Length == 0 ? "login" : $"login?returnUrl={Uri.EscapeDataString(here)}");
+        }
+    }
+}
