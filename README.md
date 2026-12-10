@@ -43,18 +43,18 @@ Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh
 
 | Requirement soal | Kode | Test |
 |---|---|---|
-| Create Order (`customerId`, `items`, `shippingAddress`) | `Api/Endpoints/OrderEndpoints.cs`, `Modules/Orders/Application/OrderService.cs` | `SoalContractTests.CreateOrder_WithTheBodyOfTheBrief_Returns201` |
+| Create Order (`customerId`, `items`, `shippingAddress`) | `src/Api/Endpoints/OrderEndpoints.cs`, `src/Modules/Orders/Application/OrderService.cs` | `SoalContractTests.CreateOrder_WithTheBodyOfTheBrief_Returns201` |
 | Get Order by ID | sama | `SoalContractTests.GetOrder_ById_Returns200_AndUnknownIdReturns404` |
-| List Orders: filter status, customerId, date range, pagination | `Modules/Orders/Infrastructure/OrderRepository.cs` | `SoalContractTests.ListOrders_WithStatusCustomerDateRangeAndPaging_Returns200`, `OrderEndpointsTests.List_*` |
-| Update Status dengan transisi valid; Delivered/Cancelled terminal | `Modules/Orders/Domain/OrderStatusTransitions.cs` | `OrderStatusTransitionsTests`, `SoalContractTests.UpdateStatus_FollowsTheTransitionTable` |
+| List Orders: filter status, customerId, date range, pagination | `src/Modules/Orders/Infrastructure/OrderRepository.cs` | `SoalContractTests.ListOrders_WithStatusCustomerDateRangeAndPaging_Returns200`, `OrderEndpointsTests.List_*` |
+| Update Status dengan transisi valid; Delivered/Cancelled terminal | `src/Modules/Orders/Domain/OrderStatusTransitions.cs` | `OrderStatusTransitionsTests`, `SoalContractTests.UpdateStatus_FollowsTheTransitionTable` |
 | Cancel hanya Pending/Confirmed, stok kembali | `OrderService.ChangeStatusWithinTransactionAsync` | `SoalContractTests.CancelOrder_WithoutABody_Returns200_AndTheStockComesBack` |
-| Tabel Products: Id, Name, StockQuantity, Price | `Database/Migrations`, `database/schema.sql` | `MigrationTests.Products_HasColumnRequiredByTheBrief` |
-| Stok berkurang saat order; ditolak bila kurang; tidak pernah minus | `Modules/Products/Infrastructure/StockLedger.cs` | `OrderEndpointsTests.Create_InsufficientStock_Is422_AndNoStockMovesAtAll`, `StockConcurrencyTests` |
-| NFR 1 Idempotency | `Common/Application/Idempotency/IdempotentExecutor.cs` | `IdempotencyEndpointsTests`, `IdempotencyConcurrencyTests` |
+| Tabel Products: Id, Name, StockQuantity, Price | `src/Database/Migrations`, `database/schema.sql` | `MigrationTests.Products_HasColumnRequiredByTheBrief` |
+| Stok berkurang saat order; ditolak bila kurang; tidak pernah minus | `src/Modules/Products/Infrastructure/StockLedger.cs` | `OrderEndpointsTests.Create_InsufficientStock_Is422_AndNoStockMovesAtAll`, `StockConcurrencyTests` |
+| NFR 1 Idempotency | `src/Common/Application/Idempotency/IdempotentExecutor.cs` | `IdempotencyEndpointsTests`, `IdempotencyConcurrencyTests` |
 | NFR 2 Skenario A, B, C | bagian 7 | `StockConcurrencyTests.ScenarioA_*`, `StatusConcurrencyTests.ScenarioB_*`, `IdempotencyConcurrencyTests.ScenarioC_*` |
 | NFR 3 minimal 2 race condition lain | bagian 8 (13 kasus) | `OtherRaceConditionTests` dan lainnya |
-| NFR 4 Error konsisten | `Api/ErrorHandling/` | `ErrorFormatTests.EveryError_HasTheSameShape` |
-| NFR 5 Logging + correlation ID | `Api/Middleware/CorrelationIdMiddleware.cs` | `CorrelationIdTests` |
+| NFR 4 Error konsisten | `src/Api/ErrorHandling/` | `ErrorFormatTests.EveryError_HasTheSameShape` |
+| NFR 5 Logging + correlation ID | `src/Api/Middleware/CorrelationIdMiddleware.cs` | `CorrelationIdTests` |
 | NFR 6 Database relasional + migration | EF Core migrations + `database/schema.sql` | `MigrationTests` |
 | NFR 7 Test, minimal satu test concurrent | `tests/` | 28 test `Category=Concurrency` dari 702 test |
 
@@ -96,6 +96,7 @@ dotnet user-secrets set "Auth:Jwt:SigningKey" "$(openssl rand -base64 48)" --pro
 
 # 3. Schema (atau jalankan database/schema.sql)
 dotnet tool restore
+dotnet build   # dotnet ef butuh project yang sudah di-restore
 dotnet ef database update -p src/Database -s src/Api
 
 # 4. Data awal: permission, role, 12 produk
