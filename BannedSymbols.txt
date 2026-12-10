@@ -1,0 +1,11 @@
+M:System.Console.WriteLine;Use ILogger with a message template.
+M:System.Console.WriteLine(System.String);Use ILogger with a message template.
+M:System.Console.WriteLine(System.Object);Use ILogger with a message template.
+M:System.Console.WriteLine(System.String,System.Object);Use ILogger with a message template.
+M:System.Console.WriteLine(System.String,System.Object[]);Use ILogger with a message template.
+P:System.DateTime.Now;Inject TimeProvider.
+P:System.DateTime.UtcNow;Inject TimeProvider.
+P:System.DateTimeOffset.Now;Inject TimeProvider.
+P:System.DateTimeOffset.UtcNow;Inject TimeProvider.
+P:System.Threading.Tasks.Task`1.Result;Await the task instead of blocking.
+M:System.Threading.Tasks.Task.Wait;Await the task instead of blocking.

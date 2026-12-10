@@ -1,0 +1,23 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Api/OrderManagement.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Common/">
+    <Project Path="src/Common/Kernel/OrderManagement.SharedKernel.csproj" />
+    <Project Path="src/Common/Contracts/OrderManagement.Contracts.csproj" />
+    <Project Path="src/Common/Application/OrderManagement.Common.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/Frontend/">
+    <Project Path="src/Frontend/Web/OrderManagement.Web.csproj" />
+    <Project Path="src/Frontend/UI/OrderManagement.UI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OrderManagement.Benchmarks/OrderManagement.Benchmarks.csproj" />
+    <Project Path="tests/OrderManagement.E2ETests/OrderManagement.E2ETests.csproj" />
+    <Project Path="tests/OrderManagement.IntegrationTests/OrderManagement.IntegrationTests.csproj" />
+    <Project Path="tests/OrderManagement.LoadTests/OrderManagement.LoadTests.csproj" />
+    <Project Path="tests/OrderManagement.Testing/OrderManagement.Testing.csproj" />
+    <Project Path="tests/OrderManagement.UnitTests/OrderManagement.UnitTests.csproj" />
+    <Project Path="tests/OrderManagement.Web.Tests/OrderManagement.Web.Tests.csproj" />
+  </Folder>
+</Solution>

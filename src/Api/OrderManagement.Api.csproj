@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>ordermanagement-api-7c1d4f0e-2b6a-4e58-9d3b-5f0a8c2e6b11</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <ProjectReference Include="..\Common\Application\OrderManagement.Common.Application.csproj" />
+    <ProjectReference Include="..\Frontend\Web\OrderManagement.Web.csproj" />
+  </ItemGroup>
+</Project>

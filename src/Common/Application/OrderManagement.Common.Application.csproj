@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Kernel\OrderManagement.SharedKernel.csproj" />
+    <ProjectReference Include="..\Contracts\OrderManagement.Contracts.csproj" />
+  </ItemGroup>
+</Project>

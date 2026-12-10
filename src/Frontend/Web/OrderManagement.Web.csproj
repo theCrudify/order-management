@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <!-- Served by the API under /app, so its own routes (/orders, /products) stay free for JSON. -->
+    <StaticWebAssetBasePath>app</StaticWebAssetBasePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+    <ProjectReference Include="..\..\Common\Contracts\OrderManagement.Contracts.csproj" />
+    <ProjectReference Include="..\UI\OrderManagement.UI.csproj" />
+  </ItemGroup>
+</Project>
