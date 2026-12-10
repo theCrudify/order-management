@@ -5,7 +5,7 @@ namespace OrderManagement.Orders.Application;
 
 internal static class OrderMappings
 {
-    public static OrderResponse ToResponse(this Order order) => new(
+    public static OrderResponse ToResponse(this Order order, IReadOnlyList<string> allowedTransitions) => new(
         order.Id,
         order.DisplayNumber,
         order.CustomerId,
@@ -17,8 +17,9 @@ internal static class OrderMappings
         order.CreatedAt,
         order.UpdatedAt,
         order.CancelledAt,
-        order.CancelReason);
+        order.CancelReason,
+        allowedTransitions);
 
     public static OrderStatusHistoryResponse ToResponse(this OrderStatusHistory entry) =>
-        new(entry.FromStatus?.ToString(), entry.ToStatus.ToString(), entry.ChangedBy, entry.Reason, entry.ChangedAt);
+        new(entry.FromStatus?.ToString(), entry.ToStatus.ToString(), entry.ChangedByUserId, entry.ChangedBy, entry.Reason, entry.ChangedAt);
 }

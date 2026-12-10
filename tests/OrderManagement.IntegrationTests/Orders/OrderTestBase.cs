@@ -23,6 +23,34 @@ public abstract class OrderTestBase(IntegrationApiFactory factory) : ApiTestBase
         return await response.ReadAsync<OrderResponse>(HttpStatusCode.Created);
     }
 
+    protected static async Task<OrderResponse> ChangeStatusAsync(HttpClient client, Guid orderId, string status, string? reason = null, string? ifMatch = null)
+    {
+        using var response = await client.PatchApiAsync($"/orders/{orderId}/status", new UpdateOrderStatusRequest(status, reason), ifMatch);
+        return await response.ReadAsync<OrderResponse>();
+    }
+
+    protected static async Task<IReadOnlyList<OrderStatusHistoryResponse>> HistoryAsync(HttpClient client, Guid orderId)
+    {
+        using var response = await client.GetApiAsync($"/orders/{orderId}/history");
+        return await response.ReadAsync<List<OrderStatusHistoryResponse>>();
+    }
+
+    protected async Task<string> StatusInDatabaseAsync(Guid orderId) =>
+        await Factory.Database.ScalarAsync<string>($"SELECT status FROM oms.orders WHERE id = '{orderId}'", Ct);
+
+    /// <summary>What was there at the start is either still on the shelf or in an order that was not cancelled.</summary>
+    protected async Task AssertStockAddsUpAsync(Guid productId, int initialStock)
+    {
+        var held = await Factory.Database.ScalarAsync<long>(
+            $"""
+            SELECT coalesce(sum(i.quantity), 0) FROM oms.order_items i JOIN oms.orders o ON o.id = i.order_id
+            WHERE i.product_id = '{productId}' AND o.status <> 'Cancelled'
+            """,
+            Ct);
+        ((await StockAsync(productId)) + held).ShouldBe(initialStock);
+        await AssertStockNeverNegativeAsync();
+    }
+
     protected async Task<Guid> SeedProductAsync(int stock, string? name = null)
     {
         var id = Guid.NewGuid();

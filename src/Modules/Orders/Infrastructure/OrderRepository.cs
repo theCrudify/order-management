@@ -22,6 +22,26 @@ internal sealed class OrderRepository(DbContext db) : IOrderRepository
         return query.FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
     }
 
+    public Task<Order?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
+        db.Set<Order>().Include(o => o.Items).FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public async Task<OrderSnapshot?> GetSnapshotAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var row = await db.Set<Order>().AsNoTracking()
+            .Where(o => o.Id == id)
+            .Select(o => new
+            {
+                o.OrderNumber,
+                o.Status,
+                o.Version,
+                LastChangedBy = o.StatusHistory.OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id).Select(h => h.ChangedBy).FirstOrDefault(),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        return row is null
+            ? null
+            : new OrderSnapshot(string.Create(CultureInfo.InvariantCulture, $"ORD-{row.OrderNumber:D6}"), row.Status, row.Version, row.LastChangedBy);
+    }
+
     public async Task<PagedResult<OrderListItemResponse>> SearchAsync(OrderSearch search, CancellationToken cancellationToken)
     {
         var query = db.Set<Order>().AsNoTracking();

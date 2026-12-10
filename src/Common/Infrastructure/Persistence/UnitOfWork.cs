@@ -1,11 +1,23 @@
 using Microsoft.EntityFrameworkCore;
 using OrderManagement.Common.Application;
+using OrderManagement.SharedKernel.Exceptions;
 
 namespace OrderManagement.Common.Infrastructure.Persistence;
 
 internal sealed class UnitOfWork(DbContext db) : IUnitOfWork
 {
-    public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
+    public async Task SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The UPDATE carried "WHERE version = <the version we read>" and matched no row: another request won.
+            throw new ConcurrencyConflictException("The resource was changed by another request. Reload it and try again.");
+        }
+    }
 
     public async Task<T> ExecuteInTransactionAsync<T>(Func<CancellationToken, Task<T>> action, CancellationToken cancellationToken)
     {

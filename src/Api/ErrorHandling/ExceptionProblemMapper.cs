@@ -2,7 +2,6 @@ using System.Text.Json;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using OrderManagement.Domain.Exceptions;
 using OrderManagement.Identity.Domain;
 using OrderManagement.Orders.Domain;
 using OrderManagement.Products.Domain;
@@ -28,7 +27,11 @@ public static class ExceptionProblemMapper
                 StatusCodes.Status400BadRequest, ErrorCodes.MalformedRequest, "Malformed request", "The request body or parameters could not be read."),
             BadHttpRequestException e => new(e.StatusCode, HttpErrorCodes.ForStatus(e.StatusCode), "Bad request", "The request could not be processed."),
             NotFoundException e => new(StatusCodes.Status404NotFound, e.ErrorCode, "Resource not found", e.Message),
-            ConcurrencyConflictException e => new(StatusCodes.Status409Conflict, e.ErrorCode, "Concurrency conflict", e.Message),
+            ConcurrencyConflictException e => new(
+                StatusCodes.Status409Conflict, e.ErrorCode, "Concurrency conflict", e.Message,
+                e.CurrentVersion is null
+                    ? null
+                    : Meta(("currentStatus", e.CurrentStatus), ("currentVersion", e.CurrentVersion), ("lastChangedBy", e.LastChangedBy))),
             DbUpdateConcurrencyException => new(StatusCodes.Status409Conflict, ErrorCodes.ConcurrencyConflict, "Concurrency conflict", ConflictDetail),
             DuplicateResourceException e => new(StatusCodes.Status409Conflict, e.ErrorCode, "Duplicate resource", e.Message),
             PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
@@ -43,7 +46,10 @@ public static class ExceptionProblemMapper
                 Meta(("productId", e.ProductId), ("requested", e.Requested), ("available", e.Available))),
             InvalidStatusTransitionException e => new(
                 StatusCodes.Status422UnprocessableEntity, e.ErrorCode, "Invalid status transition", e.Message,
-                Meta(("currentStatus", e.From.ToString()), ("requestedStatus", e.To.ToString()))),
+                Meta(
+                    ("currentStatus", e.From.ToString()),
+                    ("requestedStatus", e.To.ToString()),
+                    ("allowedTransitions", OrderStatusTransitions.Allowed[e.From].Select(s => s.ToString()).ToArray()))),
             OrderNotCancellableException e => new(
                 StatusCodes.Status422UnprocessableEntity, e.ErrorCode, "Order cannot be cancelled", e.Message,
                 Meta(("currentStatus", e.Status.ToString()))),

@@ -70,6 +70,81 @@ public sealed class SoalContractTests(IntegrationApiFactory factory) : ApiTestBa
         page.GetProperty("totalPages").GetInt32().ShouldBe(1);
     }
 
+    [Fact]
+    public async Task UpdateStatus_WithOnlyTheStatusField_Returns200()
+    {
+        using var customer = await CustomerWithProductAsync();
+        using var created = await SendAsync(customer, HttpMethod.Post, "/orders", CreateOrderBody());
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
+        using var admin = await Factory.CreateClientAsAsync(TestUsers.Admin1);
+
+        using var response = await SendAsync(admin, HttpMethod.Patch, $"/orders/{id}/status", """{ "status": "Confirmed" }""");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ReadJsonAsync(response)).GetProperty("status").GetString().ShouldBe("Confirmed");
+    }
+
+    [Fact]
+    public async Task CancelOrder_WithoutABody_Returns200_AndTheStockComesBack()
+    {
+        using var customer = await CustomerWithProductAsync();
+        using var created = await SendAsync(customer, HttpMethod.Post, "/orders", CreateOrderBody());
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetGuid();
+        (await StockAsync()).ShouldBe(5);
+        using var admin = await Factory.CreateClientAsAsync(TestUsers.Admin1);
+
+        using var response = await SendAsync(admin, HttpMethod.Post, $"/orders/{id}/cancel");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ReadJsonAsync(response)).GetProperty("status").GetString().ShouldBe("Cancelled");
+        (await StockAsync()).ShouldBe(15);
+    }
+
+    /// <summary>
+    /// The transition table of the brief, all 25 combinations: Pending → Confirmed | Cancelled,
+    /// Confirmed → Shipped | Cancelled, Shipped → Delivered; Delivered and Cancelled are final.
+    /// </summary>
+    [Theory]
+    [InlineData("Pending", "Pending", false)]
+    [InlineData("Pending", "Confirmed", true)]
+    [InlineData("Pending", "Shipped", false)]
+    [InlineData("Pending", "Delivered", false)]
+    [InlineData("Pending", "Cancelled", true)]
+    [InlineData("Confirmed", "Pending", false)]
+    [InlineData("Confirmed", "Confirmed", false)]
+    [InlineData("Confirmed", "Shipped", true)]
+    [InlineData("Confirmed", "Delivered", false)]
+    [InlineData("Confirmed", "Cancelled", true)]
+    [InlineData("Shipped", "Pending", false)]
+    [InlineData("Shipped", "Confirmed", false)]
+    [InlineData("Shipped", "Shipped", false)]
+    [InlineData("Shipped", "Delivered", true)]
+    [InlineData("Shipped", "Cancelled", false)]
+    [InlineData("Delivered", "Pending", false)]
+    [InlineData("Delivered", "Confirmed", false)]
+    [InlineData("Delivered", "Shipped", false)]
+    [InlineData("Delivered", "Delivered", false)]
+    [InlineData("Delivered", "Cancelled", false)]
+    [InlineData("Cancelled", "Pending", false)]
+    [InlineData("Cancelled", "Confirmed", false)]
+    [InlineData("Cancelled", "Shipped", false)]
+    [InlineData("Cancelled", "Delivered", false)]
+    [InlineData("Cancelled", "Cancelled", false)]
+    public async Task UpdateStatus_FollowsTheTransitionTable(string from, string to, bool allowed)
+    {
+        var id = Guid.NewGuid();
+        await Factory.Database.InsertOrderAsync(id, Ct, from, TestUsers.CustomerA.Id);
+        using var admin = await Factory.CreateClientAsAsync(TestUsers.Admin1);
+
+        using var response = await SendAsync(admin, HttpMethod.Patch, $"/orders/{id}/status", $$"""{ "status": "{{to}}" }""");
+
+        response.StatusCode.ShouldBe(allowed ? HttpStatusCode.OK : HttpStatusCode.UnprocessableEntity);
+        (await Factory.Database.ScalarAsync<string>($"SELECT status FROM oms.orders WHERE id = '{id}'", Ct)).ShouldBe(allowed ? to : from);
+    }
+
+    private Task<int> StockAsync() =>
+        Factory.Database.ScalarAsync<int>($"SELECT stock_quantity FROM oms.products WHERE id = '{s_productId}'", Ct);
+
     private static string CreateOrderBody() =>
         $$"""
         {

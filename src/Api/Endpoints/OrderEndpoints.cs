@@ -1,9 +1,11 @@
-using System.Globalization;
+using OrderManagement.Api.ErrorHandling;
 using OrderManagement.Api.Filters;
+using OrderManagement.Api.OpenApi;
 using OrderManagement.Api.Security;
 using OrderManagement.Contracts.Common;
 using OrderManagement.Contracts.Orders;
 using OrderManagement.Orders.Application;
+using OrderManagement.Orders.Domain;
 using OrderManagement.SharedKernel.Security;
 
 namespace OrderManagement.Api.Endpoints;
@@ -32,12 +34,46 @@ public static class OrderEndpoints
             .WithName("GetOrderHistory").WithSummary("Status changes of an order, oldest first")
             .RequireAnyPermission(Permissions.OrdersReadOwn, Permissions.OrdersReadAll)
             .Produces<IReadOnlyList<OrderStatusHistoryResponse>>().ProducesProblem(StatusCodes.Status404NotFound);
+
+        // TODO(iter-06): accept an optional Idempotency-Key on the two endpoints below.
+        group.MapPatch("/{id:guid}/status", UpdateStatusAsync)
+            .WithName("UpdateOrderStatus").WithSummary("Move an order to another status; the transition rules of the brief apply")
+            .RequireAnyPermission(
+                Permissions.OrdersStatusConfirm, Permissions.OrdersStatusShip, Permissions.OrdersStatusDeliver, Permissions.OrdersCancelOwn, Permissions.OrdersCancelAny)
+            .WithValidation<UpdateOrderStatusRequest>().WithMetadata(new IfMatchHeaderMetadata())
+            .Produces<OrderResponse>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        group.MapPost("/{id:guid}/cancel", CancelAsync)
+            .WithName("CancelOrder").WithSummary("Cancel a Pending or Confirmed order and return its stock; no body needed")
+            .RequireAnyPermission(Permissions.OrdersCancelOwn, Permissions.OrdersCancelAny)
+            .WithOptionalValidation<CancelOrderRequest>().WithMetadata(new IfMatchHeaderMetadata())
+            .Produces<OrderResponse>().ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
         return app;
+    }
+
+    private static Task<IResult> UpdateStatusAsync(Guid id, UpdateOrderStatusRequest request, OrderService orders, HttpContext http, CancellationToken ct) =>
+        WithIfMatchAsync(http, version => orders.ChangeStatusAsync(id, Enum.Parse<OrderStatus>(request.Status, ignoreCase: true), version, request.Reason, ct));
+
+    private static Task<IResult> CancelAsync(Guid id, CancelOrderRequest? request, OrderService orders, HttpContext http, CancellationToken ct) =>
+        WithIfMatchAsync(http, version => orders.CancelAsync(id, version, request?.Reason, ct));
+
+    private static async Task<IResult> WithIfMatchAsync(HttpContext http, Func<int?, Task<OrderResponse>> change)
+    {
+        if (!ETagHelper.TryParseVersion(http.Request.Headers.IfMatch, out var version))
+        {
+            return Problems.Result(ExceptionProblemMapper.Validation(new Dictionary<string, string[]>(StringComparer.Ordinal)
+            {
+                ["If-Match"] = ["If-Match must be an order version such as \"3\"."],
+            }));
+        }
+
+        return Results.Ok(WithETag(http, await change(version)));
     }
 
     internal static OrderResponse WithETag(HttpContext http, OrderResponse order)
     {
-        http.Response.Headers.ETag = $"\"{order.Version.ToString(CultureInfo.InvariantCulture)}\"";
+        http.Response.Headers.ETag = ETagHelper.Format(order.Version);
         return order;
     }
 

@@ -9,6 +9,16 @@ public static class EndpointConventions
         return builder.AddEndpointFilter<ValidationFilter<T>>().ProducesProblem(StatusCodes.Status400BadRequest);
     }
 
+    /// <summary>Like <see cref="WithValidation{T}"/>, for endpoints whose body may be left out entirely.</summary>
+    public static RouteHandlerBuilder WithOptionalValidation<T>(this RouteHandlerBuilder builder)
+        where T : class
+    {
+        return builder
+            .AddEndpointFilter((context, next) => ValidationFilter<T>.ValidateAsync(
+                context, next, context.HttpContext.RequestServices.GetRequiredService<FluentValidation.IValidator<T>>(), bodyIsOptional: true))
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+    }
+
     /// <summary>Stock and order state must always be current: nothing between client and API may cache them.</summary>
     public static RouteGroupBuilder WithNoStore(this RouteGroupBuilder group)
     {

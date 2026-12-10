@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OrderManagement.Api.ErrorHandling;
-using OrderManagement.Domain.Exceptions;
 using OrderManagement.Orders.Domain;
 using OrderManagement.Products.Domain;
 using OrderManagement.SharedKernel;

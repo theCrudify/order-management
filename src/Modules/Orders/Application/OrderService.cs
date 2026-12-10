@@ -67,16 +67,70 @@ public sealed partial class OrderService(
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         LogOrderCreated(order.Id, order.DisplayNumber, order.CustomerId, currentUser.Id, order.Items.Count, order.TotalAmount);
-        return order.ToResponse();
+        return ToResponse(order);
     }
 
     public async Task<OrderResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>
-        (await GetAccessibleAsync(id, includeHistory: false, cancellationToken)).ToResponse();
+        ToResponse(await GetAccessibleAsync(id, includeHistory: false, cancellationToken));
 
     public async Task<IReadOnlyList<OrderStatusHistoryResponse>> GetHistoryAsync(Guid id, CancellationToken cancellationToken)
     {
         var order = await GetAccessibleAsync(id, includeHistory: true, cancellationToken);
         return [.. order.StatusHistory.OrderBy(h => h.ChangedAt).ThenBy(h => h.Id).Select(h => h.ToResponse())];
+    }
+
+    public Task<OrderResponse> CancelAsync(Guid id, int? ifMatchVersion, string? reason, CancellationToken cancellationToken) =>
+        ChangeStatusAsync(id, OrderStatus.Cancelled, ifMatchVersion, reason, cancellationToken);
+
+    /// <summary>The single path for every status change, cancellation included.</summary>
+    public Task<OrderResponse> ChangeStatusAsync(Guid id, OrderStatus target, int? ifMatchVersion, string? reason, CancellationToken cancellationToken)
+    {
+        EnsureMayRequest(target);
+        return unitOfWork.ExecuteInTransactionAsync(ct => ChangeStatusWithinTransactionAsync(id, target, ifMatchVersion, reason, ct), cancellationToken);
+    }
+
+    /// <summary>Must run inside a transaction opened by the caller: the status update and the stock return commit together.</summary>
+    public async Task<OrderResponse> ChangeStatusWithinTransactionAsync(
+        Guid id, OrderStatus target, int? ifMatchVersion, string? reason, CancellationToken cancellationToken)
+    {
+        EnsureMayRequest(target);
+        var order = await orders.GetForUpdateAsync(id, cancellationToken);
+        if (order is null || !MayActOn(order, target))
+        {
+            throw new NotFoundException(ErrorCodes.OrderNotFound, "Order", id);
+        }
+
+        var from = order.Status;
+        var loadedVersion = order.Version;
+        if (ifMatchVersion is not null && ifMatchVersion != loadedVersion)
+        {
+            throw await ConflictAsync(id, ifMatchVersion.Value, cancellationToken);
+        }
+
+        // The transition table of the brief lives in the domain; an invalid move throws before anything is written.
+        order.ChangeStatus(target, currentUser.ToActor(), string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(), clock.GetUtcNow());
+        try
+        {
+            // Sent as UPDATE ... WHERE id = @id AND version = @loadedVersion. Of two admins acting on the same
+            // version only one statement matches a row; the other one changes nothing and is told so.
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch (ConcurrencyConflictException)
+        {
+            throw await ConflictAsync(id, loadedVersion, cancellationToken);
+        }
+
+        if (target == OrderStatus.Cancelled)
+        {
+            // Only reached by the one request whose update matched, so stock can never be returned twice.
+            foreach (var item in order.Items.OrderBy(i => i.ProductId))
+            {
+                await stock.RestoreAsync(item.ProductId, item.Quantity, cancellationToken);
+            }
+        }
+
+        LogOrderStatusChanged(order.Id, from, target, currentUser.Id, order.Version);
+        return ToResponse(order);
     }
 
     public async Task<PagedResponse<OrderListItemResponse>> SearchAsync(OrderQueryParameters query, CancellationToken cancellationToken)
@@ -113,6 +167,60 @@ public sealed partial class OrderService(
         { TimeOfDay.Ticks: 0 } date => date.AddDays(1).ToUniversalTime(),
         { } instant => instant.AddTicks(TimeSpan.TicksPerMicrosecond).ToUniversalTime(),
     };
+
+    private static string? PermissionFor(OrderStatus target) => target switch
+    {
+        OrderStatus.Confirmed => Permissions.OrdersStatusConfirm,
+        OrderStatus.Shipped => Permissions.OrdersStatusShip,
+        OrderStatus.Delivered => Permissions.OrdersStatusDeliver,
+        _ => null,
+    };
+
+    /// <summary>Refuses a caller who could never perform this change, before any order is loaded (403 comes before 404).</summary>
+    private void EnsureMayRequest(OrderStatus target)
+    {
+        if (target == OrderStatus.Cancelled)
+        {
+            if (!currentUser.HasPermission(Permissions.OrdersCancelAny) && !currentUser.HasPermission(Permissions.OrdersCancelOwn))
+            {
+                throw new ForbiddenException(Permissions.OrdersCancelOwn);
+            }
+        }
+        else if (PermissionFor(target) is { } permission && !currentUser.HasPermission(permission))
+        {
+            throw new ForbiddenException(permission);
+        }
+    }
+
+    /// <summary>Cancelling with "own" only reaches the caller's orders; anyone else's stays invisible.</summary>
+    private bool MayActOn(Order order, OrderStatus target) =>
+        target != OrderStatus.Cancelled || currentUser.HasPermission(Permissions.OrdersCancelAny) || order.CustomerId == currentUser.Id;
+
+    /// <summary>The transitions of the brief that this caller is allowed to make on this order. The UI builds its buttons from it.</summary>
+    private OrderResponse ToResponse(Order order)
+    {
+        var allowed = OrderStatusTransitions.Allowed[order.Status]
+            .Where(target => target == OrderStatus.Cancelled
+                ? currentUser.HasPermission(Permissions.OrdersCancelAny)
+                    || (currentUser.HasPermission(Permissions.OrdersCancelOwn) && order.CustomerId == currentUser.Id)
+                : PermissionFor(target) is { } permission && currentUser.HasPermission(permission))
+            .Select(target => target.ToString())
+            .ToList();
+        return order.ToResponse(allowed);
+    }
+
+    private async Task<ConcurrencyConflictException> ConflictAsync(Guid id, int expectedVersion, CancellationToken cancellationToken)
+    {
+        var current = await orders.GetSnapshotAsync(id, cancellationToken);
+        if (current is null)
+        {
+            return new ConcurrencyConflictException("The order was changed by another request. Reload it and try again.");
+        }
+
+        LogConcurrencyConflict(id, expectedVersion, current.Version);
+        return new ConcurrencyConflictException(
+            $"Order {current.DisplayNumber} was updated by another request. Reload it and try again.", current.Status.ToString(), current.Version, current.LastChangedBy);
+    }
 
     private async Task<Order> GetAccessibleAsync(Guid id, bool includeHistory, CancellationToken cancellationToken)
     {
@@ -156,6 +264,12 @@ public sealed partial class OrderService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "OrderCreated {OrderId} {OrderNumber} {CustomerId} {UserId} {ItemCount} {TotalAmount}")]
     private partial void LogOrderCreated(Guid orderId, string orderNumber, Guid customerId, Guid userId, int itemCount, decimal totalAmount);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "OrderStatusChanged {OrderId} {From} {To} {UserId} {NewVersion}")]
+    private partial void LogOrderStatusChanged(Guid orderId, OrderStatus from, OrderStatus to, Guid userId, int newVersion);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ConcurrencyConflict {OrderId} {ExpectedVersion} {CurrentVersion}")]
+    private partial void LogConcurrencyConflict(Guid orderId, int expectedVersion, int currentVersion);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "StockInsufficient {ProductId} {Requested} {Available}")]
     private partial void LogStockInsufficient(Guid productId, int requested, int available);

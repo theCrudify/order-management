@@ -12,7 +12,7 @@ internal static class HttpTestExtensions
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public static async Task<HttpResponseMessage> SendAsync(this HttpClient client, HttpMethod method, string path, object? body = null, string? bearer = null, string? cookie = null)
+    public static async Task<HttpResponseMessage> SendAsync(this HttpClient client, HttpMethod method, string path, object? body = null, string? bearer = null, string? cookie = null, string? ifMatch = null)
     {
         using var request = new HttpRequestMessage(method, new Uri(path, UriKind.Relative));
         if (body is not null)
@@ -30,8 +30,16 @@ internal static class HttpTestExtensions
             request.Headers.Add("Cookie", cookie);
         }
 
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
         return await client.SendAsync(request, Ct);
     }
+
+    public static Task<HttpResponseMessage> PatchApiAsync(this HttpClient client, string path, object body, string? ifMatch = null) =>
+        client.SendAsync(HttpMethod.Patch, path, body, ifMatch: ifMatch);
 
     public static Task<HttpResponseMessage> PostApiAsync(this HttpClient client, string path, object? body = null, string? bearer = null) =>
         client.SendAsync(HttpMethod.Post, path, body, bearer);

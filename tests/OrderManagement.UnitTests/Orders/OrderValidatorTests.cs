@@ -103,6 +103,26 @@ public sealed class OrderValidatorTests
         _query.Validate(new OrderQueryParameters(SortDir: "sideways")).IsValid.ShouldBeFalse();
     }
 
+    [Theory]
+    [InlineData("Shipped", null, true)]
+    [InlineData("shipped", "Left the warehouse", true)]
+    [InlineData("Pending", null, true)]
+    [InlineData("Lost", null, false)]
+    [InlineData("", null, false)]
+    [InlineData(null, null, false)]
+    public void UpdateStatus_ChecksTheShapeOnly_NotTheTransition(string? status, string? reason, bool expected) =>
+        new UpdateOrderStatusRequestValidator().Validate(new UpdateOrderStatusRequest(status!, reason)).IsValid.ShouldBe(expected);
+
+    [Theory]
+    [InlineData(500, true)]
+    [InlineData(501, false)]
+    public void Reason_IsOptionalAndLimited(int length, bool expected)
+    {
+        new CancelOrderRequestValidator().Validate(new CancelOrderRequest()).IsValid.ShouldBeTrue();
+        new CancelOrderRequestValidator().Validate(new CancelOrderRequest(new string('x', length))).IsValid.ShouldBe(expected);
+        new UpdateOrderStatusRequestValidator().Validate(new UpdateOrderStatusRequest("Shipped", new string('x', length))).IsValid.ShouldBe(expected);
+    }
+
     [Fact]
     public void ContractStatuses_AreExactlyTheDomainStatuses() =>
         OrderStatuses.All.ShouldBe(Enum.GetNames<OrderStatus>());
