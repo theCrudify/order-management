@@ -19,6 +19,7 @@ public sealed class AccessMatrixTests(IntegrationApiFactory factory)
     private const string SuperAdminOnly = "SuperAdmin";
     private const string ProductReaders = "CustomerA,CustomerB,Warehouse,Admin,SuperAdmin";
     private const string StockKeepers = "Warehouse,SuperAdmin";
+    private const string OrderReaders = "CustomerA,CustomerB,Warehouse,Admin,SuperAdmin";
 
     private static readonly string[] s_actors = [Anonymous, "NoRole", "CustomerA", "CustomerB", "Warehouse", "Admin", "SuperAdmin"];
 
@@ -47,6 +48,10 @@ public sealed class AccessMatrixTests(IntegrationApiFactory factory)
         ("POST", "/products", StockKeepers),
         ("PUT", "/products/{id}", StockKeepers),
         ("POST", "/products/{id}/restock", StockKeepers),
+        ("POST", "/orders", "CustomerA,CustomerB,Admin,SuperAdmin"),
+        ("GET", "/orders", OrderReaders),
+        ("GET", "/orders/{id}", OrderReaders),
+        ("GET", "/orders/{id}/history", OrderReaders),
     ];
 
     public static TheoryData<string, string, string, bool> Cases()

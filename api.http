@@ -61,6 +61,44 @@ Content-Type: application/json
 
 { "quantity": 10 }
 
+### Create an order: the body is exactly the one from the brief (sign in as customer1@demo.local)
+# @name createOrder
+POST {{baseUrl}}/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "customerId": "30000000-0000-0000-0000-000000000011",
+  "items": [ { "productId": "10000000-0000-0000-0000-000000000001", "quantity": 10 } ],
+  "shippingAddress": "Jl. Contoh No. 1, Bandung"
+}
+
+###
+@orderId = {{createOrder.response.body.id}}
+
+### Get the order
+GET {{baseUrl}}/orders/{{orderId}}
+Authorization: Bearer {{accessToken}}
+
+### Its status history
+GET {{baseUrl}}/orders/{{orderId}}/history
+Authorization: Bearer {{accessToken}}
+
+### List orders: status, customerId, date range and paging
+GET {{baseUrl}}/orders?status=Pending&customerId=30000000-0000-0000-0000-000000000011&fromDate=2026-01-01&toDate=2026-12-31&page=1&pageSize=20
+Authorization: Bearer {{accessToken}}
+
+### Ordering more than the stock: 422 INSUFFICIENT_STOCK, nothing is deducted
+POST {{baseUrl}}/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "customerId": "30000000-0000-0000-0000-000000000011",
+  "items": [ { "productId": "10000000-0000-0000-0000-000000000010", "quantity": 2 } ],
+  "shippingAddress": "Jl. Contoh No. 1, Bandung"
+}
+
 ### Without a token: 401 UNAUTHENTICATED in the shared problem+json shape
 GET {{baseUrl}}/users
 
