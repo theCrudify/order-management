@@ -1,4 +1,7 @@
 @baseUrl = http://localhost:5080
+# Isi dari akun yang dibuat dengan `create-superadmin` atau `seed-demo-users`.
+@email = admin1@demo.local
+@password = <password>
 
 ### Liveness
 GET {{baseUrl}}/health/live
@@ -10,5 +13,45 @@ X-Correlation-ID: manual-check-001
 ### OpenAPI document (Swagger UI: {{baseUrl}}/swagger)
 GET {{baseUrl}}/openapi/v1.json
 
-### Unknown route: every error uses the same problem+json shape
-GET {{baseUrl}}/no-such-route
+### Sign in. The tokens are kept in variables and reused by the requests below.
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "{{email}}", "password": "{{password}}" }
+
+###
+@accessToken = {{login.response.body.accessToken}}
+@refreshToken = {{login.response.body.refreshToken}}
+
+### Who am I: roles and effective permissions
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{accessToken}}
+
+### Exchange the refresh token (single use: sending the same one again is rejected)
+POST {{baseUrl}}/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
+
+### My sessions
+GET {{baseUrl}}/auth/sessions
+Authorization: Bearer {{accessToken}}
+
+### Users (needs users.read)
+GET {{baseUrl}}/users?role=Customer&page=1&pageSize=20
+Authorization: Bearer {{accessToken}}
+
+### Roles and their permissions (needs roles.read: SuperAdmin)
+GET {{baseUrl}}/roles
+Authorization: Bearer {{accessToken}}
+
+### Without a token: 401 UNAUTHENTICATED in the shared problem+json shape
+GET {{baseUrl}}/users
+
+### Sign out of this session
+POST {{baseUrl}}/auth/logout
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
