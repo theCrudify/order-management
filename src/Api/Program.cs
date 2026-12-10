@@ -119,6 +119,7 @@ app.MapHealthEndpoints();
 app.MapAuthEndpoints();
 app.MapUserEndpoints();
 app.MapRoleEndpoints();
+app.MapProductEndpoints();
 
 if (AccountCommands.IsCommand(args))
 {

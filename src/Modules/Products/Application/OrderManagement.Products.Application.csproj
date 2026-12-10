@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <ProjectReference Include="..\Domain\OrderManagement.Products.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Common\Application\OrderManagement.Common.Application.csproj" />
+  </ItemGroup>
+</Project>

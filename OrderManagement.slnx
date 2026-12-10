@@ -10,6 +10,7 @@
     <Project Path="src/Modules/Orders/Domain/OrderManagement.Orders.Domain.csproj" />
     <Project Path="src/Modules/Orders/Infrastructure/OrderManagement.Orders.Infrastructure.csproj" />
     <Project Path="src/Modules/Products/Domain/OrderManagement.Products.Domain.csproj" />
+    <Project Path="src/Modules/Products/Application/OrderManagement.Products.Application.csproj" />
     <Project Path="src/Modules/Products/Infrastructure/OrderManagement.Products.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Common/">
