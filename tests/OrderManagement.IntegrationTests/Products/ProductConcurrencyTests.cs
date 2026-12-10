@@ -9,6 +9,7 @@ using Xunit;
 namespace OrderManagement.IntegrationTests.Products;
 
 [Collection(ApiTests.Name)]
+[Trait("Category", "Concurrency")]
 public sealed class ProductConcurrencyTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     [Fact]

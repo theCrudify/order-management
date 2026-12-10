@@ -12,6 +12,7 @@ namespace OrderManagement.IntegrationTests.Auth;
 
 /// <summary>Races around sign-in state. Each one is decided by a single atomic statement or a row lock in the database.</summary>
 [Collection(ApiTests.Name)]
+[Trait("Category", "Concurrency")]
 public sealed class AuthConcurrencyTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     [Fact]
