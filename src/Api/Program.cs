@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using FluentValidation;
+using OrderManagement.Api.BackgroundJobs;
 using OrderManagement.Api.Cli;
 using OrderManagement.Api.Endpoints;
 using OrderManagement.Api.ErrorHandling;
@@ -41,6 +42,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 builder.Services.AddValidatorsFromAssemblyContaining<ContractsAssembly>(includeInternalTypes: true);
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<ExpiredDataCleanupService>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<ExpiredDataCleanupService>());
 builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddDatabase(builder.Configuration)
     .AddCommonModule()

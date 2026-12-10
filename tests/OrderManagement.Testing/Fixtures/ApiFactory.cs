@@ -111,6 +111,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 
         // Every test shares one client address; the limiter has its own test with a low limit.
         builder.UseSetting("Auth:RateLimit:PermitLimit", "100000");
+        builder.UseSetting("Idempotency:CleanupEnabled", "false");
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<ILogEventSink>(Logs);

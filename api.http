@@ -56,6 +56,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Restock (needs products.restock: sign in as warehouse1@demo.local)
 POST {{baseUrl}}/products/10000000-0000-0000-0000-000000000001/restock
+Idempotency-Key: {{$guid}}
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -64,6 +65,7 @@ Content-Type: application/json
 ### Create an order: the body is exactly the one from the brief (sign in as customer1@demo.local)
 # @name createOrder
 POST {{baseUrl}}/orders
+Idempotency-Key: {{$guid}}
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
@@ -75,6 +77,18 @@ Content-Type: application/json
 
 ###
 @orderId = {{createOrder.response.body.id}}
+
+### Retry with a fixed key: the second send returns the same order with "Idempotent-Replayed: true"
+POST {{baseUrl}}/orders
+Idempotency-Key: demo-retry-0001
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "customerId": "30000000-0000-0000-0000-000000000011",
+  "items": [ { "productId": "10000000-0000-0000-0000-000000000002", "quantity": 1 } ],
+  "shippingAddress": "Jl. Contoh No. 1, Bandung"
+}
 
 ### Get the order
 GET {{baseUrl}}/orders/{{orderId}}
@@ -109,6 +123,7 @@ Authorization: Bearer {{accessToken}}
 
 ### Ordering more than the stock: 422 INSUFFICIENT_STOCK, nothing is deducted
 POST {{baseUrl}}/orders
+Idempotency-Key: {{$guid}}
 Authorization: Bearer {{accessToken}}
 Content-Type: application/json
 
