@@ -2,5 +2,6 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3.extensibility.core" />
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <ProjectReference Include="..\..\src\Database\OrderManagement.Database.csproj" />
   </ItemGroup>
 </Project>

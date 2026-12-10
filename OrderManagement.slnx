@@ -1,15 +1,19 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Api/OrderManagement.Api.csproj" />
+    <Project Path="src/Database/OrderManagement.Database.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
     <Project Path="src/Modules/Orders/Domain/OrderManagement.Orders.Domain.csproj" />
+    <Project Path="src/Modules/Orders/Infrastructure/OrderManagement.Orders.Infrastructure.csproj" />
     <Project Path="src/Modules/Products/Domain/OrderManagement.Products.Domain.csproj" />
+    <Project Path="src/Modules/Products/Infrastructure/OrderManagement.Products.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Common/">
     <Project Path="src/Common/Kernel/OrderManagement.SharedKernel.csproj" />
     <Project Path="src/Common/Contracts/OrderManagement.Contracts.csproj" />
     <Project Path="src/Common/Application/OrderManagement.Common.Application.csproj" />
+    <Project Path="src/Common/Infrastructure/OrderManagement.Common.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/src/Frontend/">
     <Project Path="src/Frontend/Web/OrderManagement.Web.csproj" />

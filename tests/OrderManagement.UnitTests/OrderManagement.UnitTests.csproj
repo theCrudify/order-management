@@ -5,8 +5,6 @@
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
     <PackageReference Include="Shouldly" />
-    <ProjectReference Include="..\..\src\Modules\Orders\Domain\OrderManagement.Orders.Domain.csproj" />
-    <ProjectReference Include="..\..\src\Modules\Products\Domain\OrderManagement.Products.Domain.csproj" />
     <ProjectReference Include="..\..\tests\OrderManagement.Testing\OrderManagement.Testing.csproj" />
   </ItemGroup>
 </Project>
