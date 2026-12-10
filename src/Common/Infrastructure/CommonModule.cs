@@ -11,7 +11,7 @@ public static class CommonModule
 {
     public static IServiceCollection AddCommonModule(this IServiceCollection services)
     {
-        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<TimeProvider, DatabasePrecisionTimeProvider>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IPermissionGuard, PermissionGuard>();
         return services;
