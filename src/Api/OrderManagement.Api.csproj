@@ -3,6 +3,7 @@
     <UserSecretsId>ordermanagement-api-7c1d4f0e-2b6a-4e58-9d3b-5f0a8c2e6b11</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

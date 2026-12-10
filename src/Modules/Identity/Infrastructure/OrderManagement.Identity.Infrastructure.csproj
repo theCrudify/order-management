@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
+    <ProjectReference Include="..\Domain\OrderManagement.Identity.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Common\Infrastructure\OrderManagement.Common.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

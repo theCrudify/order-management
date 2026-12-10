@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" />
+    <ProjectReference Include="..\Common\Infrastructure\OrderManagement.Common.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Identity\Infrastructure\OrderManagement.Identity.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Products\Infrastructure\OrderManagement.Products.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Orders\Infrastructure\OrderManagement.Orders.Infrastructure.csproj" />
   </ItemGroup>

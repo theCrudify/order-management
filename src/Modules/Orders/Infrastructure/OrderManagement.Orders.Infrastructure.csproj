@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Domain\OrderManagement.Orders.Domain.csproj" />
     <ProjectReference Include="..\..\Products\Domain\OrderManagement.Products.Domain.csproj" />
+    <ProjectReference Include="..\..\Identity\Domain\OrderManagement.Identity.Domain.csproj" />
     <ProjectReference Include="..\..\..\Common\Infrastructure\OrderManagement.Common.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

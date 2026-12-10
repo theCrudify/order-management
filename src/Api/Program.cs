@@ -9,6 +9,7 @@ using OrderManagement.Application.Abstractions;
 using OrderManagement.Common.Infrastructure;
 using OrderManagement.Contracts.Common;
 using OrderManagement.Database;
+using OrderManagement.Identity.Infrastructure;
 using OrderManagement.Orders.Infrastructure;
 using OrderManagement.Products.Infrastructure;
 using Serilog;
@@ -41,6 +42,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddDatabase(builder.Configuration)
     .AddCommonModule()
+    .AddIdentityModule()
     .AddProductsModule()
     .AddOrdersModule();
 

@@ -13,13 +13,30 @@ internal static class TestRows
             """,
             ct);
 
-    public static Task<int> InsertOrderAsync(this PostgresContainerFixture db, Guid id, CancellationToken ct, string status = "Pending") =>
+    public static Task<int> InsertUserAsync(this PostgresContainerFixture db, Guid id, CancellationToken ct) =>
         db.ExecuteAsync(
             $"""
-            INSERT INTO oms.orders (id, customer_id, status, shipping_address, total_amount, version, created_at, updated_at)
-            VALUES ('{id}', '{Guid.NewGuid()}', '{status}', 'Jl. Contoh No. 1', 0, 1, now(), now())
+            INSERT INTO oms.users (id, email, full_name, is_active, token_version, failed_login_count, created_at, updated_at)
+            VALUES ('{id}', '{id}@test.local', 'Test User', true, 1, 0, now(), now())
             """,
             ct);
+
+    /// <summary>Inserts an order and, unless <paramref name="customerId"/> is given, the customer it belongs to.</summary>
+    public static async Task<int> InsertOrderAsync(this PostgresContainerFixture db, Guid id, CancellationToken ct, string status = "Pending", Guid? customerId = null)
+    {
+        if (customerId is null)
+        {
+            customerId = Guid.NewGuid();
+            await db.InsertUserAsync(customerId.Value, ct);
+        }
+
+        return await db.ExecuteAsync(
+            $"""
+            INSERT INTO oms.orders (id, customer_id, status, shipping_address, total_amount, version, created_at, updated_at)
+            VALUES ('{id}', '{customerId}', '{status}', 'Jl. Contoh No. 1', 0, 1, now(), now())
+            """,
+            ct);
+    }
 
     public static Task<int> InsertItemAsync(this PostgresContainerFixture db, Guid orderId, Guid productId, int quantity, CancellationToken ct) =>
         db.ExecuteAsync(

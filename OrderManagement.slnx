@@ -4,6 +4,8 @@
     <Project Path="src/Database/OrderManagement.Database.csproj" />
   </Folder>
   <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Identity/Domain/OrderManagement.Identity.Domain.csproj" />
+    <Project Path="src/Modules/Identity/Infrastructure/OrderManagement.Identity.Infrastructure.csproj" />
     <Project Path="src/Modules/Orders/Domain/OrderManagement.Orders.Domain.csproj" />
     <Project Path="src/Modules/Orders/Infrastructure/OrderManagement.Orders.Infrastructure.csproj" />
     <Project Path="src/Modules/Products/Domain/OrderManagement.Products.Domain.csproj" />

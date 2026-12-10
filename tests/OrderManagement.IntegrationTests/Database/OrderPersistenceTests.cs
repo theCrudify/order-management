@@ -52,7 +52,9 @@ public sealed class OrderPersistenceTests(PostgresContainerFixture db)
     private async Task<Order> SaveNewOrderAsync(int quantity, decimal unitPrice)
     {
         var product = Product.Create("Persisted " + Guid.NewGuid(), 10, unitPrice, s_now);
-        var order = Order.Create(Guid.NewGuid(), "Jl. Contoh No. 1", [OrderItem.Create(product.Id, product.Name, product.Price, quantity)], ActorRef.System, s_now);
+        var customerId = Guid.NewGuid();
+        await db.InsertUserAsync(customerId, Ct);
+        var order = Order.Create(customerId, "Jl. Contoh No. 1", [OrderItem.Create(product.Id, product.Name, product.Price, quantity)], ActorRef.System, s_now);
         await using var write = db.CreateDbContext();
         write.AddRange(product, order);
         await write.SaveChangesAsync(Ct);

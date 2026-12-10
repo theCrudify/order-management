@@ -224,3 +224,290 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE TABLE oms.permissions (
+        code character varying(100) NOT NULL,
+        description character varying(200) NOT NULL,
+        group_name character varying(50) NOT NULL,
+        CONSTRAINT pk_permissions PRIMARY KEY (code)
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE TABLE oms.roles (
+        id uuid NOT NULL,
+        name character varying(50) NOT NULL,
+        description character varying(200),
+        is_system boolean NOT NULL DEFAULT FALSE,
+        created_at timestamp with time zone NOT NULL,
+        CONSTRAINT pk_roles PRIMARY KEY (id)
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE TABLE oms.users (
+        id uuid NOT NULL,
+        email character varying(254) NOT NULL,
+        full_name character varying(100) NOT NULL,
+        password_hash character varying(500),
+        is_active boolean NOT NULL DEFAULT TRUE,
+        token_version integer NOT NULL DEFAULT 1,
+        failed_login_count integer NOT NULL DEFAULT 0,
+        lockout_until timestamp with time zone,
+        last_login_at timestamp with time zone,
+        created_at timestamp with time zone NOT NULL,
+        updated_at timestamp with time zone NOT NULL,
+        CONSTRAINT pk_users PRIMARY KEY (id)
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE TABLE oms.role_permissions (
+        role_id uuid NOT NULL,
+        permission_code character varying(100) NOT NULL,
+        CONSTRAINT pk_role_permissions PRIMARY KEY (role_id, permission_code),
+        CONSTRAINT fk_role_permissions_permissions_permission_code FOREIGN KEY (permission_code) REFERENCES oms.permissions (code) ON DELETE CASCADE,
+        CONSTRAINT fk_role_permissions_roles_role_id FOREIGN KEY (role_id) REFERENCES oms.roles (id) ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE TABLE oms.one_time_tokens (
+        id uuid NOT NULL,
+        user_id uuid NOT NULL,
+        purpose character varying(30) NOT NULL,
+        token_hash char(64) NOT NULL,
+        expires_at timestamp with time zone NOT NULL,
+        used_at timestamp with time zone,
+        created_by_user_id uuid,
+        created_at timestamp with time zone NOT NULL,
+        CONSTRAINT pk_one_time_tokens PRIMARY KEY (id),
+        CONSTRAINT ck_one_time_tokens_purpose CHECK (purpose in ('PasswordReset','Activation')),
+        CONSTRAINT fk_one_time_tokens_users_created_by_user_id FOREIGN KEY (created_by_user_id) REFERENCES oms.users (id) ON DELETE SET NULL,
+        CONSTRAINT fk_one_time_tokens_users_user_id FOREIGN KEY (user_id) REFERENCES oms.users (id) ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE TABLE oms.refresh_tokens (
+        id uuid NOT NULL,
+        user_id uuid NOT NULL,
+        family_id uuid NOT NULL,
+        token_hash char(64) NOT NULL,
+        expires_at timestamp with time zone NOT NULL,
+        created_at timestamp with time zone NOT NULL,
+        revoked_at timestamp with time zone,
+        replaced_by_id uuid,
+        created_ip character varying(45),
+        user_agent character varying(300),
+        CONSTRAINT pk_refresh_tokens PRIMARY KEY (id),
+        CONSTRAINT fk_refresh_tokens_users_user_id FOREIGN KEY (user_id) REFERENCES oms.users (id) ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE TABLE oms.user_roles (
+        user_id uuid NOT NULL,
+        role_id uuid NOT NULL,
+        assigned_by_user_id uuid,
+        assigned_at timestamp with time zone NOT NULL,
+        CONSTRAINT pk_user_roles PRIMARY KEY (user_id, role_id),
+        CONSTRAINT fk_user_roles_roles_role_id FOREIGN KEY (role_id) REFERENCES oms.roles (id) ON DELETE RESTRICT,
+        CONSTRAINT fk_user_roles_users_assigned_by_user_id FOREIGN KEY (assigned_by_user_id) REFERENCES oms.users (id) ON DELETE SET NULL,
+        CONSTRAINT fk_user_roles_users_user_id FOREIGN KEY (user_id) REFERENCES oms.users (id) ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_order_status_history_changed_by_user_id ON oms.order_status_history (changed_by_user_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_one_time_tokens_created_by_user_id ON oms.one_time_tokens (created_by_user_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_one_time_tokens_expires_at ON oms.one_time_tokens (expires_at);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE UNIQUE INDEX ix_one_time_tokens_token_hash ON oms.one_time_tokens (token_hash);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_one_time_tokens_user_id ON oms.one_time_tokens (user_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_refresh_tokens_expires_at ON oms.refresh_tokens (expires_at);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_refresh_tokens_family_id ON oms.refresh_tokens (family_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE UNIQUE INDEX ix_refresh_tokens_token_hash ON oms.refresh_tokens (token_hash);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_refresh_tokens_user_id ON oms.refresh_tokens (user_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_role_permissions_permission_code ON oms.role_permissions (permission_code);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE UNIQUE INDEX ix_roles_name ON oms.roles (name);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_user_roles_assigned_by_user_id ON oms.user_roles (assigned_by_user_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE INDEX ix_user_roles_role_id ON oms.user_roles (role_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    CREATE UNIQUE INDEX ix_users_email ON oms.users (email);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.order_status_history ADD CONSTRAINT fk_order_status_history_users_changed_by_user_id FOREIGN KEY (changed_by_user_id) REFERENCES oms.users (id) ON DELETE RESTRICT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.orders ADD CONSTRAINT fk_orders_users_customer_id FOREIGN KEY (customer_id) REFERENCES oms.users (id) ON DELETE RESTRICT;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.users ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.roles ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.permissions ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.user_roles ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.role_permissions ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.refresh_tokens ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    ALTER TABLE oms.one_time_tokens ENABLE ROW LEVEL SECURITY;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM oms.__ef_migrations_history WHERE "migration_id" = '20261210065655_AddAuthAndRbac') THEN
+    INSERT INTO oms.__ef_migrations_history (migration_id, product_version)
+    VALUES ('20261210065655_AddAuthAndRbac', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

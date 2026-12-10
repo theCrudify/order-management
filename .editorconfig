@@ -24,9 +24,15 @@ dotnet_style_qualification_for_property = false:warning
 # ASP.NET Core has no synchronization context, so ConfigureAwait(false) adds noise only.
 dotnet_diagnostic.MA0004.severity = none
 
+# Domain words such as Permission and Exception-like suffixes are intentional type names here.
+dotnet_diagnostic.CA1711.severity = none
+
 [**/Migrations/*.cs]
 generated_code = true
 
 [tests/**/*.cs]
 # Test names use Method_Scenario_Expectation.
 dotnet_diagnostic.CA1707.severity = none
+# Assertions compare short lists of codes and names; ordinal is the default there.
+dotnet_diagnostic.MA0002.severity = none
+dotnet_diagnostic.MA0006.severity = none
