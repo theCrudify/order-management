@@ -5,6 +5,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <ProjectReference Include="..\Common\Application\OrderManagement.Common.Application.csproj" />
+    <ProjectReference Include="..\Modules\Products\Domain\OrderManagement.Products.Domain.csproj" />
+    <ProjectReference Include="..\Modules\Orders\Domain\OrderManagement.Orders.Domain.csproj" />
     <ProjectReference Include="..\Frontend\Web\OrderManagement.Web.csproj" />
   </ItemGroup>
 </Project>

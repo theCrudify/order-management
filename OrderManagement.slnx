@@ -2,6 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/Api/OrderManagement.Api.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Orders/Domain/OrderManagement.Orders.Domain.csproj" />
+    <Project Path="src/Modules/Products/Domain/OrderManagement.Products.Domain.csproj" />
+  </Folder>
   <Folder Name="/src/Common/">
     <Project Path="src/Common/Kernel/OrderManagement.SharedKernel.csproj" />
     <Project Path="src/Common/Contracts/OrderManagement.Contracts.csproj" />
