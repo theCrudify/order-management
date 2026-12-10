@@ -1,4 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using OrderManagement.Common.Application;
+using OrderManagement.Common.Application.Security;
+using OrderManagement.Common.Infrastructure.Persistence;
 
 namespace OrderManagement.Common.Infrastructure;
 
@@ -7,6 +11,9 @@ public static class CommonModule
 {
     public static IServiceCollection AddCommonModule(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IPermissionGuard, PermissionGuard>();
         return services;
     }
 }
