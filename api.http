@@ -88,6 +88,25 @@ Authorization: Bearer {{accessToken}}
 GET {{baseUrl}}/orders?status=Pending&customerId=30000000-0000-0000-0000-000000000011&fromDate=2026-01-01&toDate=2026-12-31&page=1&pageSize=20
 Authorization: Bearer {{accessToken}}
 
+### Update status: the body of the brief (sign in as admin1@demo.local; Pending -> Confirmed -> Shipped -> Delivered)
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{ "status": "Confirmed" }
+
+### Same, guarded: If-Match carries the version from the ETag; a stale one answers 409 CONCURRENCY_CONFLICT
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+If-Match: "2"
+
+{ "status": "Shipped", "reason": "Left the warehouse" }
+
+### Cancel: no body needed; only Pending or Confirmed orders, and the stock comes back
+POST {{baseUrl}}/orders/{{orderId}}/cancel
+Authorization: Bearer {{accessToken}}
+
 ### Ordering more than the stock: 422 INSUFFICIENT_STOCK, nothing is deducted
 POST {{baseUrl}}/orders
 Authorization: Bearer {{accessToken}}

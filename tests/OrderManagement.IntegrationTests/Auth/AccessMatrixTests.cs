@@ -52,6 +52,8 @@ public sealed class AccessMatrixTests(IntegrationApiFactory factory)
         ("GET", "/orders", OrderReaders),
         ("GET", "/orders/{id}", OrderReaders),
         ("GET", "/orders/{id}/history", OrderReaders),
+        ("PATCH", "/orders/{id}/status", OrderReaders),
+        ("POST", "/orders/{id}/cancel", "CustomerA,CustomerB,Admin,SuperAdmin"),
     ];
 
     public static TheoryData<string, string, string, bool> Cases()
@@ -77,7 +79,7 @@ public sealed class AccessMatrixTests(IntegrationApiFactory factory)
 
         // An unknown id and an empty body: enough to pass or fail authorization without changing any data.
         using var response = await client.SendAsync(
-            new HttpMethod(method), path.Replace("{id}", Guid.NewGuid().ToString(), StringComparison.Ordinal), method is "POST" or "PUT" ? new { } : null);
+            new HttpMethod(method), path.Replace("{id}", Guid.NewGuid().ToString(), StringComparison.Ordinal), method is "POST" or "PUT" or "PATCH" ? new { } : null);
 
         if (isAnonymous)
         {
