@@ -486,7 +486,7 @@ src/
     Web/                    UI Blazor WebAssembly
     UI/                     komponen Razor generik
 tests/
-  UnitTests, IntegrationTests, Web.Tests, E2ETests, LoadTests, Testing (fixture bersama)
+  UnitTests, IntegrationTests, Web.Tests, E2ETests, LoadTests, SmokeTests, Testing (fixture bersama)
 database/   schema.sql, seed.sql, seed-demo.sql
 docs/img/   screenshot UI
 ```
@@ -547,4 +547,8 @@ message broker untuk notifikasi; reservasi stok dengan batas waktu; keyset pagin
 
 ## Deploy
 
-Belum di-deploy. `Dockerfile` dan `render.yaml` disertakan.
+Belum di-deploy. Repo ini siap di-deploy sebagai satu container (API + UI) ke Render dengan database di Supabase:
+`Dockerfile` dan `render.yaml`.
+
+Bila sudah di-deploy: instance gratis tidur saat sepi, sehingga request pertama bisa memakan sekitar satu menit.
+Uji concurrency dan uji beban dijalankan lokal, bukan terhadap server demo.
