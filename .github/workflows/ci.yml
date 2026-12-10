@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build -c Release -warnaserror --no-restore
+
+      - name: Formatting
+        run: |
+          dotnet format whitespace --verify-no-changes --no-restore
+          dotnet format style --verify-no-changes --no-restore
+
+      - name: Vulnerable packages
+        run: |
+          dotnet list package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -qE '\b(High|Critical)\b' vulnerable.txt; then exit 1; fi
+
+      # Integration tests start PostgreSQL themselves through Testcontainers; no database secret is needed.
+      - name: Unit and integration tests with coverage
+        run: |
+          for project in UnitTests IntegrationTests; do
+            dotnet test -c Release --no-build --project "tests/OrderManagement.$project" -- \
+              --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+          done
+
+      - name: Web component tests
+        run: dotnet test -c Release --no-build --project tests/OrderManagement.Web.Tests
+
+      - name: Install the browser for the end-to-end tests
+        run: pwsh tests/OrderManagement.E2ETests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Browser tests
+        run: dotnet test -c Release --no-build --project tests/OrderManagement.E2ETests
+
+      - name: Upload coverage and failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            tests/*/bin/Release/net10.0/TestResults/**
+          if-no-files-found: ignore
