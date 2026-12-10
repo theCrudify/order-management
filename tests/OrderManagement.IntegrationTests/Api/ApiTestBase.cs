@@ -19,7 +19,7 @@ public abstract class ApiTestBase(IntegrationApiFactory factory) : IAsyncLifetim
         Factory.Logs.Clear();
     }
 
-    public ValueTask DisposeAsync()
+    public virtual ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
         return ValueTask.CompletedTask;
