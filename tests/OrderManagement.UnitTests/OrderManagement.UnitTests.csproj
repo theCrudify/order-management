@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\OrderManagement.Api.csproj" />
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Shouldly" />
     <ProjectReference Include="..\..\tests\OrderManagement.Testing\OrderManagement.Testing.csproj" />
   </ItemGroup>

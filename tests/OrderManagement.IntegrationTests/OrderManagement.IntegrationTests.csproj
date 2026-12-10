@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Shouldly" />
     <ProjectReference Include="..\..\src\Database\OrderManagement.Database.csproj" />
     <ProjectReference Include="..\..\tests\OrderManagement.Testing\OrderManagement.Testing.csproj" />
