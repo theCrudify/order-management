@@ -68,6 +68,13 @@ public sealed class HealthAndDocsTests(IntegrationApiFactory factory)
         openApi.ShouldContain("X-Correlation-ID");
         openApi.ShouldContain("\"bearerFormat\": \"JWT\"");
         openApi.ShouldContain("Requires permission `users.read`");
+        foreach (var path in new[] { "/orders", "/orders/{id}", "/orders/{id}/status", "/orders/{id}/cancel", "/orders/{id}/history", "/products", "/products/{id}/restock", "/auth/login" })
+        {
+            openApi.ShouldContain($"\"{path}\": {{");
+        }
+
+        openApi.ShouldContain("Idempotency-Key");
+        openApi.ShouldContain("If-Match");
         swagger.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

@@ -1,4 +1,8 @@
 using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using OrderManagement.IntegrationTests.Api;
 using OrderManagement.Testing;
 using Shouldly;
@@ -11,7 +15,7 @@ namespace OrderManagement.IntegrationTests.Auth;
 /// be derived from the role definitions it is checking. Every new endpoint adds a row here.
 /// </summary>
 [Collection(ApiTests.Name)]
-public sealed class AccessMatrixTests(IntegrationApiFactory factory)
+public sealed partial class AccessMatrixTests(IntegrationApiFactory factory)
 {
     private const string Anonymous = "Anonymous";
     private const string SignedIn = "NoRole,CustomerA,CustomerB,Warehouse,Admin,SuperAdmin";
@@ -28,6 +32,9 @@ public sealed class AccessMatrixTests(IntegrationApiFactory factory)
         ("GET", "/auth/me", SignedIn),
         ("GET", "/auth/sessions", SignedIn),
         ("DELETE", "/auth/sessions/{id}", SignedIn),
+        ("POST", "/auth/logout", SignedIn),
+        ("POST", "/auth/logout-all", SignedIn),
+        ("POST", "/auth/change-password", SignedIn),
         ("GET", "/users", AdminAndUp),
         ("GET", "/users/{id}", AdminAndUp),
         ("POST", "/users", SuperAdminOnly),
@@ -94,6 +101,23 @@ public sealed class AccessMatrixTests(IntegrationApiFactory factory)
             response.StatusCode.ShouldBeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.BadRequest, HttpStatusCode.NotFound);
         }
     }
+
+    /// <summary>An endpoint added without a row in the matrix fails here, so none can ship without its access being tested.</summary>
+    [Fact]
+    public void Matrix_CoversEveryProtectedEndpoint()
+    {
+        var mapped = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is null && !e.RoutePattern.RawText!.StartsWith("/_test", StringComparison.Ordinal))
+            .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
+                .Select(method => $"{method} {RouteParameter().Replace(e.RoutePattern.RawText!, "{id}").TrimEnd('/')}"))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+
+        mapped.ShouldBe(s_matrix.Select(row => $"{row.Method} {row.Path}").Order(StringComparer.Ordinal));
+    }
+
+    [GeneratedRegex(@"\{[^}]+\}", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex RouteParameter();
 
     private static TestUser UserFor(string actor) => actor switch
     {
