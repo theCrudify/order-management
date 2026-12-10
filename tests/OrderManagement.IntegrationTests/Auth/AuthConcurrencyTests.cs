@@ -12,7 +12,7 @@ namespace OrderManagement.IntegrationTests.Auth;
 
 /// <summary>Races around sign-in state. Each one is decided by a single atomic statement or a row lock in the database.</summary>
 [Collection(ApiTests.Name)]
-public sealed class AuthConcurrencyTests(IntegrationApiFactory factory) : AuthTestBase(factory)
+public sealed class AuthConcurrencyTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     [Fact]
     public async Task SameRefreshTokenUsedTenTimesAtOnce_IsExchangedExactlyOnce()
@@ -20,7 +20,7 @@ public sealed class AuthConcurrencyTests(IntegrationApiFactory factory) : AuthTe
         using var client = Factory.CreateAnonymousClient();
         var login = await Factory.LoginAsync(TestUsers.CustomerA, client);
 
-        var responses = await InParallelAsync(10, _ => client.PostApiAsync("/auth/refresh", new RefreshRequest(login.RefreshToken)));
+        var responses = await ConcurrentRunner.RunAsync(10, _ => client.PostApiAsync("/auth/refresh", new RefreshRequest(login.RefreshToken)));
 
         var winner = responses.Where(r => r.StatusCode == HttpStatusCode.OK).ShouldHaveSingleItem();
         responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(9);
@@ -80,7 +80,7 @@ public sealed class AuthConcurrencyTests(IntegrationApiFactory factory) : AuthTe
         using var client = Factory.CreateAnonymousClient();
         var wrong = new LoginRequest(TestUsers.CustomerA.Email, "Wrong-Passw0rd-9");
 
-        var responses = await InParallelAsync(20, _ => client.PostApiAsync("/auth/login", wrong));
+        var responses = await ConcurrentRunner.RunAsync(20, _ => client.PostApiAsync("/auth/login", wrong));
 
         responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.Unauthorized || r.StatusCode == HttpStatusCode.TooManyRequests);
         (await Factory.Database.ScalarAsync<int>($"SELECT failed_login_count FROM oms.users WHERE id = '{TestUsers.CustomerA.Id}'", Ct)).ShouldBe(20);
@@ -94,7 +94,7 @@ public sealed class AuthConcurrencyTests(IntegrationApiFactory factory) : AuthTe
         using var client = Factory.CreateAnonymousClient();
         var request = new RegisterRequest("race@example.com", "Racer", NewPassword);
 
-        var responses = await InParallelAsync(5, _ => client.PostApiAsync("/auth/register", request));
+        var responses = await ConcurrentRunner.RunAsync(5, _ => client.PostApiAsync("/auth/register", request));
 
         responses.Count(r => r.StatusCode == HttpStatusCode.Created).ShouldBe(1);
         responses.Count(r => r.StatusCode == HttpStatusCode.Conflict).ShouldBe(4);
@@ -108,26 +108,11 @@ public sealed class AuthConcurrencyTests(IntegrationApiFactory factory) : AuthTe
         using var client = Factory.CreateAnonymousClient();
         var token = await IssueResetTokenAsync(TestUsers.CustomerA);
 
-        var responses = await InParallelAsync(5, _ => client.PostApiAsync("/auth/reset-password", new ResetPasswordRequest(token.Token, NewPassword)));
+        var responses = await ConcurrentRunner.RunAsync(5, _ => client.PostApiAsync("/auth/reset-password", new ResetPasswordRequest(token.Token, NewPassword)));
 
         responses.Count(r => r.StatusCode == HttpStatusCode.NoContent).ShouldBe(1);
         responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(4);
         Dispose(responses);
-    }
-
-    private static Task<HttpResponseMessage[]> InParallelAsync(int count, Func<int, Task<HttpResponseMessage>> send)
-    {
-        // Everyone waits at the gate, so the requests really overlap instead of running one after another.
-        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var tasks = Enumerable.Range(0, count).Select(i => Task.Run(
-            async () =>
-            {
-                await gate.Task;
-                return await send(i);
-            },
-            Ct)).ToArray();
-        gate.SetResult();
-        return Task.WhenAll(tasks);
     }
 
     private static void Dispose(IEnumerable<HttpResponseMessage> responses)

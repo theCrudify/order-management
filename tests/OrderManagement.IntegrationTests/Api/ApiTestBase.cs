@@ -1,12 +1,11 @@
 using OrderManagement.Contracts.Users;
-using OrderManagement.IntegrationTests.Api;
 using OrderManagement.Testing;
 using Xunit;
 
-namespace OrderManagement.IntegrationTests.Auth;
+namespace OrderManagement.IntegrationTests.Api;
 
-/// <summary>Every auth test starts from a freshly reset database with the standard <see cref="TestUsers"/>.</summary>
-public abstract class AuthTestBase(IntegrationApiFactory factory) : IAsyncLifetime
+/// <summary>Every test deriving from this starts from a freshly reset database with the standard <see cref="TestUsers"/>.</summary>
+public abstract class ApiTestBase(IntegrationApiFactory factory) : IAsyncLifetime
 {
     protected const string NewPassword = "Another-Passw0rd-2";
 

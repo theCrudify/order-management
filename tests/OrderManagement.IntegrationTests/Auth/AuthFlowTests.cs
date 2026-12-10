@@ -11,7 +11,7 @@ using Xunit;
 namespace OrderManagement.IntegrationTests.Auth;
 
 [Collection(ApiTests.Name)]
-public sealed class AuthFlowTests(IntegrationApiFactory factory) : AuthTestBase(factory)
+public sealed class AuthFlowTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     [Fact]
     public async Task Login_Me_Refresh_Logout()

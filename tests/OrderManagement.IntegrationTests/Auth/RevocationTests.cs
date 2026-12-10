@@ -12,7 +12,7 @@ namespace OrderManagement.IntegrationTests.Auth;
 
 /// <summary>A change of access takes effect on the very next request, not when the 15-minute token runs out.</summary>
 [Collection(ApiTests.Name)]
-public sealed class RevocationTests(IntegrationApiFactory factory) : AuthTestBase(factory)
+public sealed class RevocationTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     [Fact]
     public async Task ChangingAUsersRoles_InvalidatesTheirToken_AndTheNewOneCarriesTheNewAccess()

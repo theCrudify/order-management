@@ -6,7 +6,7 @@ using OrderManagement.Api.Middleware;
 using Shouldly;
 using Xunit;
 
-namespace OrderManagement.IntegrationTests.Auth;
+namespace OrderManagement.IntegrationTests.Api;
 
 internal static class HttpTestExtensions
 {

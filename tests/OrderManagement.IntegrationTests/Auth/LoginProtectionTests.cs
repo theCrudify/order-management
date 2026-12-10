@@ -11,7 +11,7 @@ using Xunit;
 namespace OrderManagement.IntegrationTests.Auth;
 
 [Collection(ApiTests.Name)]
-public sealed class LoginProtectionTests(IntegrationApiFactory factory) : AuthTestBase(factory)
+public sealed class LoginProtectionTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     private const string WrongPassword = "Wrong-Passw0rd-9";
 

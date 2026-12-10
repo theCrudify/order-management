@@ -9,7 +9,7 @@ using Xunit;
 namespace OrderManagement.IntegrationTests.Auth;
 
 [Collection(ApiTests.Name)]
-public sealed class TokenValidationTests(IntegrationApiFactory factory) : AuthTestBase(factory)
+public sealed class TokenValidationTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     [Theory]
     [InlineData("missing", ErrorCodes.Unauthenticated)]

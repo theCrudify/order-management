@@ -12,7 +12,7 @@ using Xunit;
 namespace OrderManagement.IntegrationTests.Auth;
 
 [Collection(ApiTests.Name)]
-public sealed class RbacTests(IntegrationApiFactory factory) : AuthTestBase(factory)
+public sealed class RbacTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     [Fact]
     public async Task CustomRoleWithOnePermission_OpensOnlyThatEndpoint()
