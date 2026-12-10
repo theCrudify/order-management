@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Respawn" />
+    <ProjectReference Include="..\..\src\Api\OrderManagement.Api.csproj" />
     <PackageReference Include="xunit.v3.extensibility.core" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <ProjectReference Include="..\..\src\Database\OrderManagement.Database.csproj" />

@@ -1,0 +1,14 @@
+@baseUrl = http://localhost:5080
+
+### Liveness
+GET {{baseUrl}}/health/live
+
+### Readiness (checks the database)
+GET {{baseUrl}}/health/ready
+X-Correlation-ID: manual-check-001
+
+### OpenAPI document (Swagger UI: {{baseUrl}}/swagger)
+GET {{baseUrl}}/openapi/v1.json
+
+### Unknown route: every error uses the same problem+json shape
+GET {{baseUrl}}/no-such-route
