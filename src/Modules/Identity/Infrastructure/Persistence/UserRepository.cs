@@ -115,6 +115,9 @@ internal sealed class UserRepository(DbContext db) : IUserRepository
         db.Set<User>().Where(u => u.Roles.Any(r => r.RoleId == roleId))
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.TokenVersion, u => u.TokenVersion + 1).SetProperty(u => u.UpdatedAt, now), cancellationToken);
 
+    public Task<bool> IsActiveCustomerAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.Set<User>().AnyAsync(u => u.Id == userId && u.IsActive && u.Roles.Any(r => r.RoleId == SystemRoles.CustomerId), cancellationToken);
+
     public void Add(User user) => db.Set<User>().Add(user);
 
     private static IQueryable<UserResponse> Project(IQueryable<User> users) => users.Select(u => new UserResponse(

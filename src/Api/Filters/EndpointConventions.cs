@@ -9,6 +9,16 @@ public static class EndpointConventions
         return builder.AddEndpointFilter<ValidationFilter<T>>().ProducesProblem(StatusCodes.Status400BadRequest);
     }
 
+    /// <summary>Stock and order state must always be current: nothing between client and API may cache them.</summary>
+    public static RouteGroupBuilder WithNoStore(this RouteGroupBuilder group)
+    {
+        return group.AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "no-store";
+            return await next(context);
+        });
+    }
+
     /// <summary>Documents the errors any endpoint can return.</summary>
     public static TBuilder WithStandardProblems<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder

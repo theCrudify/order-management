@@ -120,6 +120,7 @@ app.MapAuthEndpoints();
 app.MapUserEndpoints();
 app.MapRoleEndpoints();
 app.MapProductEndpoints();
+app.MapOrderEndpoints();
 
 if (AccountCommands.IsCommand(args))
 {

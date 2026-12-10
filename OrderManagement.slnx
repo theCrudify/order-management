@@ -8,6 +8,7 @@
     <Project Path="src/Modules/Identity/Application/OrderManagement.Identity.Application.csproj" />
     <Project Path="src/Modules/Identity/Infrastructure/OrderManagement.Identity.Infrastructure.csproj" />
     <Project Path="src/Modules/Orders/Domain/OrderManagement.Orders.Domain.csproj" />
+    <Project Path="src/Modules/Orders/Application/OrderManagement.Orders.Application.csproj" />
     <Project Path="src/Modules/Orders/Infrastructure/OrderManagement.Orders.Infrastructure.csproj" />
     <Project Path="src/Modules/Products/Domain/OrderManagement.Products.Domain.csproj" />
     <Project Path="src/Modules/Products/Application/OrderManagement.Products.Application.csproj" />

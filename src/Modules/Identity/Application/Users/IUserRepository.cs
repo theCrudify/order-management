@@ -32,5 +32,8 @@ public interface IUserRepository
 
     Task InvalidateTokensForRoleAsync(Guid roleId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>True when the user exists, is active and holds the Customer role.</summary>
+    Task<bool> IsActiveCustomerAsync(Guid userId, CancellationToken cancellationToken);
+
     void Add(User user);
 }

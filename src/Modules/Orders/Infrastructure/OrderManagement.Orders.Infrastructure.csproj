@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="..\Domain\OrderManagement.Orders.Domain.csproj" />
-    <ProjectReference Include="..\..\Products\Application\OrderManagement.Products.Application.csproj" />
-    <ProjectReference Include="..\..\Identity\Application\OrderManagement.Identity.Application.csproj" />
+    <ProjectReference Include="..\Application\OrderManagement.Orders.Application.csproj" />
     <ProjectReference Include="..\..\..\Common\Infrastructure\OrderManagement.Common.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

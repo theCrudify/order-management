@@ -22,7 +22,8 @@ internal static class TestRows
             ct);
 
     /// <summary>Inserts an order and, unless <paramref name="customerId"/> is given, the customer it belongs to.</summary>
-    public static async Task<int> InsertOrderAsync(this PostgresContainerFixture db, Guid id, CancellationToken ct, string status = "Pending", Guid? customerId = null)
+    public static async Task<int> InsertOrderAsync(
+        this PostgresContainerFixture db, Guid id, CancellationToken ct, string status = "Pending", Guid? customerId = null, DateTimeOffset? createdAt = null, decimal total = 0)
     {
         if (customerId is null)
         {
@@ -30,11 +31,14 @@ internal static class TestRows
             await db.InsertUserAsync(customerId.Value, ct);
         }
 
+        var created = createdAt is null ? "now()" : $"'{createdAt.Value.UtcDateTime:yyyy-MM-dd HH:mm:ss.ffffff}+00'";
         return await db.ExecuteAsync(
-            $"""
-            INSERT INTO oms.orders (id, customer_id, status, shipping_address, total_amount, version, created_at, updated_at)
-            VALUES ('{id}', '{customerId}', '{status}', 'Jl. Contoh No. 1', 0, 1, now(), now())
-            """,
+            string.Create(
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"""
+                INSERT INTO oms.orders (id, customer_id, status, shipping_address, total_amount, version, created_at, updated_at)
+                VALUES ('{id}', '{customerId}', '{status}', 'Jl. Contoh No. 1', {total}, 1, {created}, {created})
+                """),
             ct);
     }
 

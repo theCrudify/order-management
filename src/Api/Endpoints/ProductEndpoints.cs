@@ -13,13 +13,7 @@ public static class ProductEndpoints
 {
     public static IEndpointRouteBuilder MapProductEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/products").WithTags("Products").WithStandardProblems()
-            .AddEndpointFilter(async (context, next) =>
-            {
-                // Stock must always be current: nothing between the client and the API may cache it.
-                context.HttpContext.Response.Headers.CacheControl = "no-store";
-                return await next(context);
-            });
+        var group = app.MapGroup("/products").WithTags("Products").WithStandardProblems().WithNoStore();
 
         group.MapGet("/", ([AsParameters] ProductQueryParameters query, ProductService products, CancellationToken ct) => products.SearchAsync(query, ct))
             .WithName("ListProducts").WithSummary("List products, optionally filtered by name")
