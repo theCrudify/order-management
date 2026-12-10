@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using OrderManagement.Testing;
 using Shouldly;
 using Xunit;
 
@@ -46,7 +47,8 @@ public sealed class HealthAndDocsTests(IntegrationApiFactory factory)
     [Fact]
     public async Task Docs_AreOffUnlessEnabled()
     {
-        using var client = factory.CreateClient();
+        // Signed in, so the answer is about the route itself rather than about missing credentials.
+        using var client = await factory.CreateClientAsAsync(TestUsers.Admin1);
 
         using var response = await client.GetAsync(new Uri("/openapi/v1.json", UriKind.Relative), Ct);
 
@@ -63,6 +65,9 @@ public sealed class HealthAndDocsTests(IntegrationApiFactory factory)
         using var swagger = await client.GetAsync(new Uri("/swagger/index.html", UriKind.Relative), Ct);
 
         openApi.ShouldContain("Order Management API");
+        openApi.ShouldContain("X-Correlation-ID");
+        openApi.ShouldContain("\"bearerFormat\": \"JWT\"");
+        openApi.ShouldContain("Requires permission `users.read`");
         swagger.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

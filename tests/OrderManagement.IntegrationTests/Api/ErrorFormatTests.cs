@@ -3,6 +3,7 @@ using System.Text.Json;
 using OrderManagement.Api.ErrorHandling;
 using OrderManagement.Api.Middleware;
 using OrderManagement.SharedKernel;
+using OrderManagement.Testing;
 using Shouldly;
 using Xunit;
 
@@ -27,7 +28,7 @@ public sealed class ErrorFormatTests(IntegrationApiFactory factory)
     [InlineData("unexpected", 500, ErrorCodes.InternalError)]
     public async Task EveryError_HasTheSameShape(string kind, int expectedStatus, string expectedCode)
     {
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateClientAsAsync(TestUsers.Admin1);
 
         using var response = await client.GetAsync(new Uri(ThrowingStartupFilter.Prefix + kind, UriKind.Relative), Ct);
 
@@ -38,7 +39,7 @@ public sealed class ErrorFormatTests(IntegrationApiFactory factory)
     [Fact]
     public async Task ValidationError_ListsFieldsUnderErrors()
     {
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateClientAsAsync(TestUsers.Admin1);
 
         using var response = await client.GetAsync(new Uri(ThrowingStartupFilter.Prefix + "validation", UriKind.Relative), Ct);
 
@@ -49,7 +50,7 @@ public sealed class ErrorFormatTests(IntegrationApiFactory factory)
     [Fact]
     public async Task BusinessError_CarriesMeta()
     {
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateClientAsAsync(TestUsers.Admin1);
 
         using var response = await client.GetAsync(new Uri(ThrowingStartupFilter.Prefix + "insufficient-stock", UriKind.Relative), Ct);
 
@@ -61,7 +62,7 @@ public sealed class ErrorFormatTests(IntegrationApiFactory factory)
     [Fact]
     public async Task UnexpectedError_DoesNotLeakInternals()
     {
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateClientAsAsync(TestUsers.Admin1);
 
         using var response = await client.GetAsync(new Uri(ThrowingStartupFilter.Prefix + "unexpected", UriKind.Relative), Ct);
 
@@ -71,7 +72,7 @@ public sealed class ErrorFormatTests(IntegrationApiFactory factory)
     [Fact]
     public async Task UnknownRoute_Returns404Problem()
     {
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateClientAsAsync(TestUsers.Admin1);
 
         using var response = await client.GetAsync(new Uri("/no-such-route", UriKind.Relative), Ct);
 
@@ -81,7 +82,7 @@ public sealed class ErrorFormatTests(IntegrationApiFactory factory)
     [Fact]
     public async Task WrongMethod_Returns405Problem()
     {
-        using var client = factory.CreateClient();
+        using var client = await factory.CreateClientAsAsync(TestUsers.Admin1);
 
         using var response = await client.DeleteAsync(new Uri("/health/live", UriKind.Relative), Ct);
 

@@ -1,10 +1,12 @@
 using System.Text.Json.Serialization;
 using FluentValidation;
+using OrderManagement.Api.Cli;
 using OrderManagement.Api.Endpoints;
 using OrderManagement.Api.ErrorHandling;
 using OrderManagement.Api.Health;
 using OrderManagement.Api.Middleware;
 using OrderManagement.Api.OpenApi;
+using OrderManagement.Api.Security;
 using OrderManagement.Application.Abstractions;
 using OrderManagement.Common.Infrastructure;
 using OrderManagement.Contracts.Common;
@@ -45,6 +47,7 @@ builder.Services.AddDatabase(builder.Configuration)
     .AddIdentityModule()
     .AddProductsModule()
     .AddOrdersModule();
+builder.Services.AddApiSecurity(builder.Configuration);
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgres", tags: [HealthEndpoints.ReadyTag]);
 builder.Services.AddOpenApi(options =>
@@ -56,7 +59,9 @@ builder.Services.AddOpenApi(options =>
         document.Info.Description = "Orders, stock and status changes that stay correct under concurrent requests.";
         return Task.CompletedTask;
     });
+    options.AddDocumentTransformer<BearerSecurityDocumentTransformer>();
     options.AddOperationTransformer<HeaderOperationTransformer>();
+    options.AddOperationTransformer<AuthorizationOperationTransformer>();
 });
 
 var app = builder.Build();
@@ -84,6 +89,7 @@ app.UseSerilogRequestLogging(options =>
         diagnostics.Set("TraceId", System.Diagnostics.Activity.Current?.TraceId.ToString());
         diagnostics.Set("ClientIp", context.Connection.RemoteIpAddress?.ToString());
         diagnostics.Set("UserAgent", context.Request.Headers.UserAgent.ToString());
+        diagnostics.Set("UserId", context.User.FindFirst(OrderManagement.Identity.Application.Auth.Tokens.JwtClaims.Subject)?.Value);
         if (context.Request.Headers.TryGetValue("Idempotency-Key", out var idempotencyKey))
         {
             diagnostics.Set("IdempotencyKey", idempotencyKey.ToString());
@@ -93,15 +99,34 @@ app.UseSerilogRequestLogging(options =>
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-if (app.Configuration.GetValue<bool>("ApiDocs:Enabled"))
+var apiDocsEnabled = app.Configuration.GetValue<bool>("ApiDocs:Enabled");
+if (apiDocsEnabled)
 {
-    app.MapOpenApi();
+    // Before authorization: the UI itself is public, the operations it calls are not.
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "Order Management v1"));
 }
 
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+if (apiDocsEnabled)
+{
+    app.MapOpenApi().AllowAnonymous();
+}
+
 app.MapHealthEndpoints();
+app.MapAuthEndpoints();
+app.MapUserEndpoints();
+app.MapRoleEndpoints();
+
+if (AccountCommands.IsCommand(args))
+{
+    return await AccountCommands.RunAsync(app, args);
+}
 
 await app.RunAsync();
+return 0;
 
 /// <summary>Entry point, exposed so integration tests can host the real application.</summary>
 public partial class Program;

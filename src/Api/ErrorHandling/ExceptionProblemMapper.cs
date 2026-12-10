@@ -3,6 +3,7 @@ using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OrderManagement.Domain.Exceptions;
+using OrderManagement.Identity.Domain;
 using OrderManagement.Orders.Domain;
 using OrderManagement.Products.Domain;
 using OrderManagement.SharedKernel;
@@ -30,7 +31,8 @@ public static class ExceptionProblemMapper
             ConcurrencyConflictException e => new(StatusCodes.Status409Conflict, e.ErrorCode, "Concurrency conflict", e.Message),
             DbUpdateConcurrencyException => new(StatusCodes.Status409Conflict, ErrorCodes.ConcurrencyConflict, "Concurrency conflict", ConflictDetail),
             DuplicateResourceException e => new(StatusCodes.Status409Conflict, e.ErrorCode, "Duplicate resource", e.Message),
-            PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } => new(
+            PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
+                or DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => new(
                 StatusCodes.Status409Conflict, ErrorCodes.DuplicateResource, "Duplicate resource", "A resource with the same unique value already exists."),
 
             // Only reachable if an invariant slipped past the application and the database constraint caught it.
@@ -46,6 +48,11 @@ public static class ExceptionProblemMapper
                 StatusCodes.Status422UnprocessableEntity, e.ErrorCode, "Order cannot be cancelled", e.Message,
                 Meta(("currentStatus", e.Status.ToString()))),
             IdempotencyKeyReusedException e => new(StatusCodes.Status422UnprocessableEntity, e.ErrorCode, "Idempotency key reused", e.Message),
+            AuthenticationFailedException e => new(StatusCodes.Status401Unauthorized, e.ErrorCode, "Authentication failed", e.Message),
+            ForbiddenException e => new(
+                StatusCodes.Status403Forbidden, e.ErrorCode, "Forbidden", e.Message, Meta(("requiredPermission", e.RequiredPermission))),
+            AccountLockedException e => new(
+                StatusCodes.Status429TooManyRequests, e.ErrorCode, "Account locked", e.Message, RetryAfter: e.RetryAfter),
             DomainException e => new(StatusCodes.Status422UnprocessableEntity, e.ErrorCode, "Business rule violated", e.Message),
             _ => new(
                 StatusCodes.Status500InternalServerError, ErrorCodes.InternalError, "Internal server error",

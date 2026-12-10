@@ -7,4 +7,5 @@ public sealed record ProblemDescriptor(
     string Title,
     string Detail,
     IReadOnlyDictionary<string, object?>? Meta = null,
-    IReadOnlyDictionary<string, string[]>? Errors = null);
+    IReadOnlyDictionary<string, string[]>? Errors = null,
+    TimeSpan? RetryAfter = null);

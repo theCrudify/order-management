@@ -26,6 +26,11 @@ internal sealed partial class GlobalExceptionHandler(
             LogRejected(descriptor.Status, descriptor.Code, descriptor.Detail);
         }
 
+        if (descriptor.RetryAfter is { } retryAfter)
+        {
+            httpContext.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         httpContext.Response.StatusCode = descriptor.Status;
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {

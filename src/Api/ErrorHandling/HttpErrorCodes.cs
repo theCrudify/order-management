@@ -15,6 +15,9 @@ public static class HttpErrorCodes
     public static string ForStatus(int status) => status switch
     {
         StatusCodes.Status400BadRequest => ErrorCodes.MalformedRequest,
+        StatusCodes.Status401Unauthorized => ErrorCodes.Unauthenticated,
+        StatusCodes.Status403Forbidden => ErrorCodes.Forbidden,
+        StatusCodes.Status429TooManyRequests => ErrorCodes.RateLimited,
         StatusCodes.Status404NotFound => NotFound,
         StatusCodes.Status405MethodNotAllowed => MethodNotAllowed,
         StatusCodes.Status408RequestTimeout => RequestTimeout,
