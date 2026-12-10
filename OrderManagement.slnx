@@ -28,6 +28,7 @@
     <Project Path="tests/OrderManagement.E2ETests/OrderManagement.E2ETests.csproj" />
     <Project Path="tests/OrderManagement.IntegrationTests/OrderManagement.IntegrationTests.csproj" />
     <Project Path="tests/OrderManagement.LoadTests/OrderManagement.LoadTests.csproj" />
+    <Project Path="tests/OrderManagement.SmokeTests/OrderManagement.SmokeTests.csproj" />
     <Project Path="tests/OrderManagement.Testing/OrderManagement.Testing.csproj" />
     <Project Path="tests/OrderManagement.UnitTests/OrderManagement.UnitTests.csproj" />
     <Project Path="tests/OrderManagement.Web.Tests/OrderManagement.Web.Tests.csproj" />
