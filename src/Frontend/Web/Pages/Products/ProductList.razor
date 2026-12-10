@@ -1,0 +1,154 @@
+@page "/products"
+@inject ApiClient Api
+@inject AuthState Auth
+
+<PageTitle>Produk · Order Management</PageTitle>
+<div class="spread">
+    <h1>Produk</h1>
+    @if (Auth.Has(Permissions.ProductsManage))
+    {
+        <button type="button" class="btn btn-primary" data-testid="new-product" @onclick="() => Edit(null)">Tambah produk</button>
+    }
+</div>
+@if (!Auth.Has(Permissions.ProductsRead))
+{
+    <NoAccess Permission="@Permissions.ProductsRead" />
+    return;
+}
+
+<form class="card row" @onsubmit="() => LoadAsync(1)" @onsubmit:preventDefault>
+    <FormField Label="Cari nama" For="search">
+        <input id="search" @bind="_search" />
+    </FormField>
+    <button type="submit" class="btn btn-primary">Cari</button>
+</form>
+
+<ApiErrorAlert Error="_error" />
+<DataTable TItem="ProductResponse" Items="_page?.Items" EmptyText="Belum ada produk." TestId="products-table">
+    <Header><th>Nama</th><th class="right">Stok</th><th class="right">Harga</th><th></th></Header>
+    <Row Context="product">
+        <td>@product.Name</td>
+        <td class="right" data-testid="@($"stock-{product.Id}")">@product.StockQuantity</td>
+        <td class="right nowrap">@Format.Money(product.Price)</td>
+        <td class="right nowrap">
+            @if (Auth.Has(Permissions.ProductsRestock))
+            {
+                <button type="button" class="btn" @onclick="() => Restock(product)">Tambah stok</button>
+            }
+            @if (Auth.Has(Permissions.ProductsManage))
+            {
+                <button type="button" class="btn" @onclick="() => Edit(product)">Ubah</button>
+            }
+        </td>
+    </Row>
+</DataTable>
+@if (_page is not null)
+{
+    <Pager Page="_page.Page" TotalPages="_page.TotalPages" TotalItems="_page.TotalItems" OnPageChanged="LoadAsync" />
+}
+
+@if (_dialog is not null)
+{
+    <Modal Title="@_dialog" OnClose="Close">
+        <ChildContent>
+            <ApiErrorAlert Error="_dialogError" />
+            @if (_restocking is not null)
+            {
+                <p>Stok sekarang: <strong>@_restocking.StockQuantity</strong></p>
+                <FormField Label="Jumlah yang ditambahkan" For="restock-quantity" Required Error="@_fields["quantity"]">
+                    <input id="restock-quantity" type="number" min="1" @bind="_quantity" />
+                </FormField>
+            }
+            else
+            {
+                <FormField Label="Nama" For="product-name" Required Error="@_fields["name"]">
+                    <input id="product-name" @bind="_name" />
+                </FormField>
+                <FormField Label="Harga" For="product-price" Required Error="@_fields["price"]">
+                    <input id="product-price" type="number" min="0" step="any" @bind="_price" />
+                </FormField>
+                @if (_editing is null)
+                {
+                    <FormField Label="Stok awal" For="product-stock" Required Error="@_fields["stockQuantity"]">
+                        <input id="product-stock" type="number" min="0" @bind="_quantity" />
+                    </FormField>
+                }
+            }
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn" @onclick="Close">Batal</button>
+            <LoadingButton OnClick="SaveAsync" TestId="save-product">Simpan</LoadingButton>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    private PagedResponse<ProductResponse>? _page;
+    private ApiError? _error;
+    private ApiError? _dialogError;
+    private FieldErrors _fields = FieldErrors.None;
+    private string? _search;
+    private string? _dialog;
+    private ProductResponse? _editing;
+    private ProductResponse? _restocking;
+    private string _name = string.Empty;
+    private decimal _price;
+    private int _quantity;
+    private string _idempotencyKey = string.Empty;
+
+    protected override Task OnInitializedAsync() => Auth.Has(Permissions.ProductsRead) ? LoadAsync(1) : Task.CompletedTask;
+
+    private async Task LoadAsync(int page)
+    {
+        var result = await Api.GetAsync<PagedResponse<ProductResponse>>($"products?page={page}&name={Uri.EscapeDataString(_search?.Trim() ?? string.Empty)}");
+        _error = result.Error;
+        _page = result.Value ?? new PagedResponse<ProductResponse>([], 1, 0, 0, 0);
+    }
+
+    private void Edit(ProductResponse? product)
+    {
+        (_editing, _restocking, _name, _price, _quantity) = (product, null, product?.Name ?? string.Empty, product?.Price ?? 0, 0);
+        Open(product is null ? "Tambah produk" : $"Ubah {product.Name}");
+    }
+
+    private void Restock(ProductResponse product)
+    {
+        (_editing, _restocking, _quantity) = (null, product, 1);
+        Open($"Tambah stok {product.Name}");
+    }
+
+    private void Open(string title)
+    {
+        (_dialog, _dialogError, _fields) = (title, null, FieldErrors.None);
+
+        // One key per opened dialog: pressing Save again after a timeout cannot add the stock twice.
+        _idempotencyKey = Guid.NewGuid().ToString();
+    }
+
+    private void Close() => _dialog = null;
+
+    private async Task SaveAsync()
+    {
+        ApiResult<ProductResponse> result;
+        if (_restocking is not null)
+        {
+            result = await Api.SendAsync<ProductResponse>(HttpMethod.Post, $"products/{_restocking.Id}/restock", new RestockProductRequest(_quantity), _idempotencyKey);
+        }
+        else if (_editing is not null)
+        {
+            result = await Api.SendAsync<ProductResponse>(HttpMethod.Put, $"products/{_editing.Id}", new UpdateProductRequest(_name, _price));
+        }
+        else
+        {
+            result = await Api.SendAsync<ProductResponse>(HttpMethod.Post, "products", new CreateProductRequest(_name, _quantity, _price));
+        }
+
+        _dialogError = result.Error;
+        _fields = FieldErrors.From(result.Error);
+        if (result.Ok)
+        {
+            Close();
+            await LoadAsync(_page?.Page ?? 1);
+        }
+    }
+}

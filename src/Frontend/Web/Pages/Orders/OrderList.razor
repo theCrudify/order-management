@@ -1,0 +1,125 @@
+@page "/"
+@page "/orders"
+@inject ApiClient Api
+@inject AuthState Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Order · Order Management</PageTitle>
+<div class="spread">
+    <h1>Order</h1>
+    @if (Auth.Has(Permissions.OrdersCreate) || Auth.Has(Permissions.OrdersCreateAny))
+    {
+        <a class="btn btn-primary" href="orders/new" data-testid="new-order">Buat order</a>
+    }
+</div>
+
+<form class="card row" @onsubmit="ApplyFilters" @onsubmit:preventDefault>
+    <FormField Label="Status" For="f-status">
+        <select id="f-status" @bind="_status">
+            <option value="">Semua</option>
+            @foreach (var status in OrderStatuses.All)
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
+    </FormField>
+    @if (Auth.Has(Permissions.OrdersReadAll))
+    {
+        <FormField Label="Customer ID" For="f-customer" Error="@_fields["customerId"]">
+            <input id="f-customer" @bind="_customerId" placeholder="GUID customer" />
+        </FormField>
+    }
+    <FormField Label="Dari tanggal" For="f-from" Error="@_fields["fromDate"]">
+        <input id="f-from" type="date" @bind="_from" />
+    </FormField>
+    <FormField Label="Sampai tanggal" For="f-to" Error="@_fields["toDate"]">
+        <input id="f-to" type="date" @bind="_to" />
+    </FormField>
+    <button type="submit" class="btn btn-primary" data-testid="apply-filters">Terapkan</button>
+    <button type="button" class="btn" @onclick="ResetFilters">Reset</button>
+</form>
+
+<ApiErrorAlert Error="_error" />
+<DataTable TItem="OrderListItemResponse" Items="_page?.Items" EmptyText="Belum ada order yang cocok dengan filter." TestId="orders-table">
+    <Header>
+        <th>Nomor</th><th>Status</th><th>Customer</th><th class="right">Item</th><th class="right">Total</th><th>Dibuat</th>
+    </Header>
+    <Row Context="order">
+        <td><a href="orders/@order.Id">@order.OrderNumber</a></td>
+        <td><Badge Text="@order.Status" Tone="@Format.StatusTone(order.Status)" /></td>
+        <td><code>@order.CustomerId</code></td>
+        <td class="right">@order.ItemCount</td>
+        <td class="right nowrap">@Format.Money(order.TotalAmount)</td>
+        <td class="nowrap">@Format.DateTime(order.CreatedAt)</td>
+    </Row>
+</DataTable>
+@if (_page is not null)
+{
+    <Pager Page="_page.Page" TotalPages="_page.TotalPages" TotalItems="_page.TotalItems" OnPageChanged="GoToPage" />
+}
+
+@code {
+    private PagedResponse<OrderListItemResponse>? _page;
+    private ApiError? _error;
+    private FieldErrors _fields = FieldErrors.None;
+    private string? _status;
+    private string? _customerId;
+    private DateOnly? _from;
+    private DateOnly? _to;
+
+    // The filter lives in the address, so a filtered list can be bookmarked, shared and survives a reload.
+    [SupplyParameterFromQuery]
+    public string? Status { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? CustomerId { get; set; }
+
+    [SupplyParameterFromQuery]
+    public DateOnly? From { get; set; }
+
+    [SupplyParameterFromQuery]
+    public DateOnly? To { get; set; }
+
+    [SupplyParameterFromQuery]
+    public int? Page { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_status, _customerId, _from, _to) = (Status, CustomerId, From, To);
+        var query = new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["status"] = Status,
+            ["customerId"] = CustomerId,
+            ["fromDate"] = From is { } from ? StartOfDay(from).ToString("O") : null,
+            ["toDate"] = To is { } to ? StartOfDay(to.AddDays(1)).AddTicks(-TimeSpan.TicksPerMillisecond).ToString("O") : null,
+            ["page"] = Page,
+        };
+        var result = await Api.GetAsync<PagedResponse<OrderListItemResponse>>(Navigation.GetUriWithQueryParameters("orders", query));
+        _error = result.Error;
+        _fields = FieldErrors.From(result.Error);
+        _page = result.Value ?? new PagedResponse<OrderListItemResponse>([], 1, 0, 0, 0);
+    }
+
+    private static DateTimeOffset StartOfDay(DateOnly day) => new(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local));
+
+    private void ApplyFilters() => Go(page: null);
+
+    private void GoToPage(int page) => Go(page);
+
+    private void ResetFilters()
+    {
+        (_status, _customerId, _from, _to) = (null, null, null, null);
+        Go(page: null);
+    }
+
+    private void Go(int? page) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(
+        Navigation.BaseUri + "orders",
+        new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["status"] = string.IsNullOrEmpty(_status) ? null : _status,
+            ["customerId"] = string.IsNullOrWhiteSpace(_customerId) ? null : _customerId.Trim(),
+            ["from"] = _from,
+            ["to"] = _to,
+            ["page"] = page,
+        }));
+}

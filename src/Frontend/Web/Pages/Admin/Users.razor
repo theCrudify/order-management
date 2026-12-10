@@ -1,0 +1,176 @@
+@page "/admin/users"
+@inject ApiClient Api
+@inject AuthState Auth
+
+<PageTitle>Pengguna · Order Management</PageTitle>
+<div class="spread">
+    <h1>Pengguna</h1>
+    @if (CanManage)
+    {
+        <button type="button" class="btn btn-primary" @onclick="() => Edit(null)">Tambah pengguna</button>
+    }
+</div>
+@if (!Auth.Has(Permissions.UsersRead))
+{
+    <NoAccess Permission="@Permissions.UsersRead" />
+    return;
+}
+
+<form class="card row" @onsubmit="() => LoadAsync(1)" @onsubmit:preventDefault>
+    <FormField Label="Cari nama atau email" For="user-search">
+        <input id="user-search" @bind="_search" />
+    </FormField>
+    <button type="submit" class="btn btn-primary">Cari</button>
+</form>
+
+<ApiErrorAlert Error="_error" />
+@if (_token is not null)
+{
+    <Alert Severity="success" Title="@($"Token {_token.Purpose} diterbitkan")" Reference="@_token.Token" ReferenceLabel="Token" TestId="issued-token">
+        Berikan token ini kepada pengguna. Token hanya ditampilkan sekali dan berlaku sampai @Format.DateTime(_token.ExpiresAt).
+    </Alert>
+}
+<DataTable TItem="UserResponse" Items="_page?.Items" EmptyText="Tidak ada pengguna." TestId="users-table">
+    <Header><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th><th></th></Header>
+    <Row Context="user">
+        <td>@user.FullName</td>
+        <td>@user.Email</td>
+        <td>@string.Join(", ", user.Roles)</td>
+        <td>
+            <Badge Text="@(user.IsActive ? "Aktif" : "Nonaktif")" Tone="@(user.IsActive ? "success" : "danger")" />
+            @if (!user.IsActivated)
+            {
+                <Badge Text="Belum aktivasi" Tone="warning" />
+            }
+        </td>
+        <td class="right nowrap">
+            @if (CanManage)
+            {
+                <button type="button" class="btn" @onclick="() => Edit(user)">Ubah</button>
+                <button type="button" class="btn" @onclick="() => SetActiveAsync(user)">@(user.IsActive ? "Nonaktifkan" : "Aktifkan")</button>
+                <button type="button" class="btn" @onclick="() => IssueResetTokenAsync(user)">Token reset</button>
+            }
+        </td>
+    </Row>
+</DataTable>
+@if (_page is not null)
+{
+    <Pager Page="_page.Page" TotalPages="_page.TotalPages" TotalItems="_page.TotalItems" OnPageChanged="LoadAsync" />
+}
+
+@if (_dialog)
+{
+    <Modal Title="@(_editing is null ? "Tambah pengguna" : $"Ubah {_editing.FullName}")" OnClose="() => _dialog = false">
+        <ChildContent>
+            <ApiErrorAlert Error="_dialogError" />
+            <FormField Label="Email" For="user-email" Required Error="@_fields["email"]">
+                <input id="user-email" type="email" @bind="_email" />
+            </FormField>
+            <FormField Label="Nama lengkap" For="user-name" Required Error="@_fields["fullName"]">
+                <input id="user-name" @bind="_fullName" />
+            </FormField>
+            <fieldset class="field">
+                <legend>Peran</legend>
+                <div class="checks">
+                    @foreach (var role in _roles)
+                    {
+                        <label @key="role.Id"><input type="checkbox" checked="@_roleIds.Contains(role.Id)" @onchange="e => Toggle(role.Id, (bool)e.Value!)" /> @role.Name</label>
+                    }
+                </div>
+                @if (_fields["roleIds"] is { } rolesError)
+                {
+                    <small class="field-error" role="alert">@rolesError</small>
+                }
+            </fieldset>
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn" @onclick="() => _dialog = false">Batal</button>
+            <LoadingButton OnClick="SaveAsync">Simpan</LoadingButton>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    private readonly HashSet<Guid> _roleIds = [];
+    private PagedResponse<UserResponse>? _page;
+    private IReadOnlyList<RoleResponse> _roles = [];
+    private OneTimeTokenResponse? _token;
+    private ApiError? _error;
+    private ApiError? _dialogError;
+    private FieldErrors _fields = FieldErrors.None;
+    private UserResponse? _editing;
+    private string? _search;
+    private string _email = string.Empty;
+    private string _fullName = string.Empty;
+    private bool _dialog;
+
+    private bool CanManage => Auth.Has(Permissions.UsersManage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.Has(Permissions.UsersRead))
+        {
+            return;
+        }
+
+        await LoadAsync(1);
+        if (CanManage)
+        {
+            _roles = (await Api.GetAsync<IReadOnlyList<RoleResponse>>("roles")).Value ?? [];
+        }
+    }
+
+    private async Task LoadAsync(int page)
+    {
+        var result = await Api.GetAsync<PagedResponse<UserResponse>>($"users?page={page}&search={Uri.EscapeDataString(_search?.Trim() ?? string.Empty)}");
+        _error = result.Error;
+        _page = result.Value ?? new PagedResponse<UserResponse>([], 1, 0, 0, 0);
+    }
+
+    private void Edit(UserResponse? user)
+    {
+        (_editing, _email, _fullName, _dialogError, _fields, _dialog) = (user, user?.Email ?? string.Empty, user?.FullName ?? string.Empty, null, FieldErrors.None, true);
+        _roleIds.Clear();
+        _roleIds.UnionWith(_roles.Where(r => user?.Roles.Contains(r.Name, StringComparer.Ordinal) == true).Select(r => r.Id));
+    }
+
+    private void Toggle(Guid roleId, bool on) => _ = on ? _roleIds.Add(roleId) : _roleIds.Remove(roleId);
+
+    private async Task SaveAsync()
+    {
+        ApiError? error;
+        if (_editing is null)
+        {
+            var created = await Api.SendAsync<CreateUserResponse>(HttpMethod.Post, "users", new CreateUserRequest(_email, _fullName, [.. _roleIds]));
+            error = created.Error;
+            _token = created.Value?.ActivationToken ?? _token;
+        }
+        else
+        {
+            error = (await Api.SendAsync<UserResponse>(HttpMethod.Put, $"users/{_editing.Id}", new UpdateUserRequest(_email, _fullName))).Error
+                ?? (await Api.SendAsync<UserResponse>(HttpMethod.Put, $"users/{_editing.Id}/roles", new SetUserRolesRequest([.. _roleIds]))).Error;
+        }
+
+        _dialogError = error;
+        _fields = FieldErrors.From(error);
+        if (error is null)
+        {
+            _dialog = false;
+            await LoadAsync(_page?.Page ?? 1);
+        }
+    }
+
+    private async Task SetActiveAsync(UserResponse user)
+    {
+        var result = await Api.SendAsync<UserResponse>(HttpMethod.Post, $"users/{user.Id}/{(user.IsActive ? "deactivate" : "activate")}");
+        await LoadAsync(_page?.Page ?? 1);
+        _error = result.Error;
+    }
+
+    private async Task IssueResetTokenAsync(UserResponse user)
+    {
+        var result = await Api.SendAsync<OneTimeTokenResponse>(HttpMethod.Post, $"users/{user.Id}/password-reset-token");
+        _error = result.Error;
+        _token = result.Value ?? _token;
+    }
+}

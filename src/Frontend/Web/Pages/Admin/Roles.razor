@@ -1,0 +1,155 @@
+@page "/admin/roles"
+@inject ApiClient Api
+@inject AuthState Auth
+
+<PageTitle>Peran · Order Management</PageTitle>
+<div class="spread">
+    <h1>Peran</h1>
+    @if (CanManage)
+    {
+        <button type="button" class="btn btn-primary" @onclick="() => Edit(null)">Tambah peran</button>
+    }
+</div>
+@if (!Auth.Has(Permissions.RolesRead))
+{
+    <NoAccess Permission="@Permissions.RolesRead" />
+    return;
+}
+
+<ApiErrorAlert Error="_error" />
+<DataTable TItem="RoleResponse" Items="_roles" EmptyText="Tidak ada peran." TestId="roles-table">
+    <Header><th>Nama</th><th>Keterangan</th><th class="right">Izin</th><th></th></Header>
+    <Row Context="role">
+        <td>
+            @role.Name
+            @if (role.IsSystem)
+            {
+                <Badge Text="Sistem" Tone="info" />
+            }
+        </td>
+        <td>@role.Description</td>
+        <td class="right">@role.Permissions.Count</td>
+        <td class="right nowrap">
+            @if (CanManage)
+            {
+                <button type="button" class="btn" @onclick="() => Edit(role)">Ubah</button>
+                @if (!role.IsSystem)
+                {
+                    <button type="button" class="btn btn-danger" @onclick="() => DeleteAsync(role)">Hapus</button>
+                }
+            }
+        </td>
+    </Row>
+</DataTable>
+
+@if (_dialog)
+{
+    <Modal Title="@(_editing is null ? "Tambah peran" : $"Ubah {_editing.Name}")" OnClose="() => _dialog = false">
+        <ChildContent>
+            <ApiErrorAlert Error="_dialogError" />
+            @* The name of a built-in role is fixed; the server refuses a change, so the field is not offered. *@
+            @if (_editing is not { IsSystem: true })
+            {
+                <FormField Label="Nama" For="role-name" Required Error="@_fields["name"]">
+                    <input id="role-name" @bind="_name" />
+                </FormField>
+                <FormField Label="Keterangan" For="role-description" Error="@_fields["description"]">
+                    <input id="role-description" @bind="_description" />
+                </FormField>
+            }
+            @foreach (var group in _permissions.GroupBy(p => p.Group, StringComparer.Ordinal))
+            {
+                <fieldset class="field" @key="group.Key">
+                    <legend>@group.Key</legend>
+                    <div class="checks">
+                        @foreach (var permission in group)
+                        {
+                            <label @key="permission.Code" title="@permission.Code">
+                                <input type="checkbox" checked="@_codes.Contains(permission.Code)" @onchange="e => Toggle(permission.Code, (bool)e.Value!)" /> @permission.Description
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+            }
+            @if (_fields["permissionCodes"] is { } codesError)
+            {
+                <small class="field-error" role="alert">@codesError</small>
+            }
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn" @onclick="() => _dialog = false">Batal</button>
+            <LoadingButton OnClick="SaveAsync">Simpan</LoadingButton>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    private readonly HashSet<string> _codes = new(StringComparer.Ordinal);
+    private IReadOnlyList<RoleResponse>? _roles;
+    private IReadOnlyList<PermissionResponse> _permissions = [];
+    private ApiError? _error;
+    private ApiError? _dialogError;
+    private FieldErrors _fields = FieldErrors.None;
+    private RoleResponse? _editing;
+    private string _name = string.Empty;
+    private string? _description;
+    private bool _dialog;
+
+    private bool CanManage => Auth.Has(Permissions.RolesManage);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.Has(Permissions.RolesRead))
+        {
+            return;
+        }
+
+        await LoadAsync();
+        _permissions = (await Api.GetAsync<IReadOnlyList<PermissionResponse>>("permissions")).Value ?? [];
+    }
+
+    private async Task LoadAsync()
+    {
+        var result = await Api.GetAsync<IReadOnlyList<RoleResponse>>("roles");
+        _error = result.Error;
+        _roles = result.Value ?? [];
+    }
+
+    private void Edit(RoleResponse? role)
+    {
+        (_editing, _name, _description, _dialogError, _fields, _dialog) = (role, role?.Name ?? string.Empty, role?.Description, null, FieldErrors.None, true);
+        _codes.Clear();
+        _codes.UnionWith(role?.Permissions ?? []);
+    }
+
+    private void Toggle(string code, bool on) => _ = on ? _codes.Add(code) : _codes.Remove(code);
+
+    private async Task SaveAsync()
+    {
+        ApiError? error;
+        if (_editing is null)
+        {
+            error = (await Api.SendAsync<RoleResponse>(HttpMethod.Post, "roles", new CreateRoleRequest(_name, _description, [.. _codes]))).Error;
+        }
+        else
+        {
+            error = _editing.IsSystem ? null : (await Api.SendAsync<RoleResponse>(HttpMethod.Put, $"roles/{_editing.Id}", new UpdateRoleRequest(_name, _description))).Error;
+            error ??= (await Api.SendAsync<RoleResponse>(HttpMethod.Put, $"roles/{_editing.Id}/permissions", new SetRolePermissionsRequest([.. _codes]))).Error;
+        }
+
+        _dialogError = error;
+        _fields = FieldErrors.From(error);
+        if (error is null)
+        {
+            _dialog = false;
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(RoleResponse role)
+    {
+        var result = await Api.SendAsync<object>(HttpMethod.Delete, $"roles/{role.Id}");
+        await LoadAsync();
+        _error = result.Error;
+    }
+}

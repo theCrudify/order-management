@@ -1,0 +1,84 @@
+@page "/account"
+@inject ApiClient Api
+@inject AuthState Auth
+
+<PageTitle>Akun · Order Management</PageTitle>
+<h1>Akun</h1>
+<div class="card">
+    <p><strong>@Auth.User?.FullName</strong><br /><span class="muted">@Auth.User?.Email · @string.Join(", ", Auth.User?.Roles ?? [])</span></p>
+</div>
+
+<form class="card" @onsubmit="ChangePasswordAsync" @onsubmit:preventDefault>
+    <h2>Ganti kata sandi</h2>
+    <ApiErrorAlert Error="_error" />
+    @if (_changed)
+    {
+        <Alert Severity="success">Kata sandi diganti. Sesi di perangkat lain telah diakhiri.</Alert>
+    }
+    <FormField Label="Kata sandi sekarang" For="current-password" Required Error="@_fields["currentPassword"]">
+        <input id="current-password" type="password" autocomplete="current-password" @bind="_current" />
+    </FormField>
+    <FormField Label="Kata sandi baru" For="new-password" Required Error="@_fields["newPassword"]">
+        <input id="new-password" type="password" autocomplete="new-password" @bind="_new" />
+    </FormField>
+    <button type="submit" class="btn btn-primary">Simpan</button>
+</form>
+
+<div class="spread">
+    <h2>Sesi aktif</h2>
+    <LoadingButton Class="btn-danger" OnClick="() => Auth.LogoutAsync(everywhere: true)">Keluar dari semua perangkat</LoadingButton>
+</div>
+<DataTable TItem="SessionResponse" Items="_sessions" EmptyText="Tidak ada sesi.">
+    <Header><th>Mulai</th><th>Berakhir</th><th>Alamat IP</th><th>Perangkat</th><th></th></Header>
+    <Row Context="session">
+        <td class="nowrap">@Format.DateTime(session.CreatedAt)</td>
+        <td class="nowrap">@Format.DateTime(session.ExpiresAt)</td>
+        <td>@session.Ip</td>
+        <td>@session.UserAgent</td>
+        <td class="right">
+            @if (session.IsCurrent)
+            {
+                <Badge Text="Sesi ini" Tone="info" />
+            }
+            else
+            {
+                <button type="button" class="btn" @onclick="() => RevokeAsync(session.Id)">Cabut</button>
+            }
+        </td>
+    </Row>
+</DataTable>
+
+@code {
+    private IReadOnlyList<SessionResponse>? _sessions;
+    private ApiError? _error;
+    private FieldErrors _fields = FieldErrors.None;
+    private string _current = string.Empty;
+    private string _new = string.Empty;
+    private bool _changed;
+
+    protected override Task OnInitializedAsync() => LoadSessionsAsync();
+
+    private async Task LoadSessionsAsync() => _sessions = (await Api.GetAsync<IReadOnlyList<SessionResponse>>("auth/sessions")).Value ?? [];
+
+    private async Task RevokeAsync(Guid id)
+    {
+        _error = (await Api.SendAsync<object>(HttpMethod.Delete, $"auth/sessions/{id}")).Error;
+        await LoadSessionsAsync();
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        var result = await Api.SendAsync<object>(HttpMethod.Post, "auth/change-password", new ChangePasswordRequest(_current, _new));
+        _error = result.Error;
+        _fields = FieldErrors.From(result.Error);
+        _changed = result.Ok;
+        if (result.Ok)
+        {
+            (_current, _new) = (string.Empty, string.Empty);
+
+            // Changing the password ends every session, this one included; the cookie it returned starts a new one.
+            await Auth.RefreshAsync();
+            await LoadSessionsAsync();
+        }
+    }
+}

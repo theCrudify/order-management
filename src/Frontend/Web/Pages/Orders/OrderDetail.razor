@@ -1,0 +1,158 @@
+@page "/orders/{Id:guid}"
+@inject ApiClient Api
+
+<PageTitle>Detail order · Order Management</PageTitle>
+<p><a href="orders">‹ Semua order</a></p>
+@if (Replayed)
+{
+    <Alert Severity="info" Title="Order sudah dibuat sebelumnya" TestId="replayed-notice">Permintaan yang terkirim ulang dikenali server; tidak ada order kedua yang dibuat.</Alert>
+}
+<ApiErrorAlert Error="_error">
+    @if (_error?.Code == ErrorCodes.ConcurrencyConflict)
+    {
+        <p><button type="button" class="btn" data-testid="reload-order" @onclick="LoadAsync">Muat ulang</button></p>
+    }
+</ApiErrorAlert>
+
+@if (_order is null)
+{
+    @if (_error is null)
+    {
+        <p class="muted"><span class="spinner" aria-hidden="true"></span> Memuat…</p>
+    }
+
+    return;
+}
+
+<div class="spread">
+    <h1>@_order.OrderNumber <Badge Text="@_order.Status" Tone="@Format.StatusTone(_order.Status)" /></h1>
+    <div class="row" data-testid="status-actions">
+        @* The server lists what this user may do from this status; the rules are not repeated here. *@
+        @foreach (var target in _order.AllowedTransitions)
+        {
+            <button type="button" class="btn @(target == OrderStatuses.Cancelled ? "btn-danger" : "btn-primary")" data-testid="@($"action-{target}")" @onclick="() => Ask(target)">@ActionLabel(target)</button>
+        }
+    </div>
+</div>
+
+<div class="card">
+    <p><span class="muted">Customer</span><br /><code>@_order.CustomerId</code></p>
+    <p><span class="muted">Alamat pengiriman</span><br />@_order.ShippingAddress</p>
+    <p><span class="muted">Dibuat</span> @Format.DateTime(_order.CreatedAt) · <span class="muted">Diubah</span> @Format.DateTime(_order.UpdatedAt)</p>
+    @if (_order.CancelReason is { Length: > 0 } reason)
+    {
+        <p><span class="muted">Alasan batal</span><br />@reason</p>
+    }
+</div>
+
+<DataTable TItem="OrderItemResponse" Items="_order.Items">
+    <Header><th>Produk</th><th class="right">Harga</th><th class="right">Jumlah</th><th class="right">Subtotal</th></Header>
+    <Row Context="item">
+        <td>@item.ProductName</td>
+        <td class="right nowrap">@Format.Money(item.UnitPrice)</td>
+        <td class="right">@item.Quantity</td>
+        <td class="right nowrap">@Format.Money(item.LineTotal)</td>
+    </Row>
+</DataTable>
+<p class="right"><strong>Total: @Format.Money(_order.TotalAmount)</strong></p>
+
+<div class="card">
+    <h2>Riwayat status</h2>
+    <ol class="timeline" data-testid="status-history">
+        @foreach (var entry in _history)
+        {
+            <li @key="entry.ChangedAt">
+                <strong>@(entry.FromStatus is null ? entry.ToStatus : $"{entry.FromStatus} → {entry.ToStatus}")</strong>
+                <span class="muted"> · @Format.DateTime(entry.ChangedAt) · oleh @entry.ChangedBy</span>
+                @if (entry.Reason is { Length: > 0 } why)
+                {
+                    <div>@why</div>
+                }
+            </li>
+        }
+    </ol>
+</div>
+
+@if (_pending is not null)
+{
+    <Modal Title="@($"{ActionLabel(_pending)} order {_order.OrderNumber}?")" OnClose="() => _pending = null" TestId="confirm-dialog">
+        <ChildContent>
+            @if (_pending == OrderStatuses.Cancelled)
+            {
+                <p>Stok semua barang pada order ini akan dikembalikan.</p>
+            }
+            <FormField Label="Alasan (opsional)" For="reason">
+                <textarea id="reason" @bind="_reason"></textarea>
+            </FormField>
+        </ChildContent>
+        <Footer>
+            <button type="button" class="btn" @onclick="() => _pending = null">Tutup</button>
+            <LoadingButton OnClick="ConfirmAsync" Class="@(_pending == OrderStatuses.Cancelled ? "btn-danger" : "btn-primary")" TestId="confirm-action">Ya, @ActionLabel(_pending).ToLowerInvariant()</LoadingButton>
+        </Footer>
+    </Modal>
+}
+
+@code {
+    private OrderResponse? _order;
+    private IReadOnlyList<OrderStatusHistoryResponse> _history = [];
+    private ApiError? _error;
+    private string? _pending;
+    private string? _reason;
+    private string _idempotencyKey = string.Empty;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    public bool Replayed { get; set; }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private static string ActionLabel(string target) => target switch
+    {
+        OrderStatuses.Confirmed => "Konfirmasi",
+        OrderStatuses.Shipped => "Kirim",
+        OrderStatuses.Delivered => "Tandai diterima",
+        OrderStatuses.Cancelled => "Batalkan",
+        _ => target,
+    };
+
+    private async Task LoadAsync()
+    {
+        var order = await Api.GetAsync<OrderResponse>($"orders/{Id}");
+        _error = order.Error;
+        _order = order.Value ?? _order;
+        if (order.Ok)
+        {
+            _history = (await Api.GetAsync<IReadOnlyList<OrderStatusHistoryResponse>>($"orders/{Id}/history")).Value ?? [];
+        }
+    }
+
+    private void Ask(string target)
+    {
+        _pending = target;
+        _reason = null;
+        _idempotencyKey = Guid.NewGuid().ToString();
+    }
+
+    private async Task ConfirmAsync()
+    {
+        var reason = string.IsNullOrWhiteSpace(_reason) ? null : _reason.Trim();
+
+        // If-Match carries the version this screen shows: if another admin changed the order first, the server
+        // answers 409 instead of applying a decision made on stale information.
+        var result = _pending == OrderStatuses.Cancelled
+            ? await Api.SendAsync<OrderResponse>(HttpMethod.Post, $"orders/{Id}/cancel", new CancelOrderRequest(reason), _idempotencyKey, _order!.Version)
+            : await Api.SendAsync<OrderResponse>(HttpMethod.Patch, $"orders/{Id}/status", new UpdateOrderStatusRequest(_pending!, reason), _idempotencyKey, _order!.Version);
+        _pending = null;
+        if (result.Ok)
+        {
+            await LoadAsync();
+        }
+        else
+        {
+            // Never retried automatically: the user has to look at the new state first.
+            _error = result.Error;
+        }
+    }
+}

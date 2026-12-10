@@ -1,0 +1,167 @@
+@page "/orders/new"
+@inject ApiClient Api
+@inject AuthState Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Buat order · Order Management</PageTitle>
+<h1>Buat order</h1>
+@if (!Auth.Has(Permissions.OrdersCreate) && !Auth.Has(Permissions.OrdersCreateAny))
+{
+    <NoAccess Permission="@Permissions.OrdersCreate" />
+    return;
+}
+
+<ApiErrorAlert Error="_error" />
+<form class="card" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    @if (Auth.Has(Permissions.OrdersCreateAny))
+    {
+        <FormField Label="Customer" For="customer" Required Error="@_fields["customerId"]">
+            <select id="customer" @bind="_customerId">
+                <option value="@Guid.Empty">Pilih customer…</option>
+                @foreach (var customer in _customers)
+                {
+                    <option value="@customer.Id">@customer.FullName (@customer.Email)</option>
+                }
+            </select>
+        </FormField>
+    }
+    else
+    {
+        <p class="muted">Order dibuat atas nama Anda: <strong>@Auth.User?.FullName</strong></p>
+    }
+
+    <h2>Barang</h2>
+    @if (_fields["items"] is { } itemsError)
+    {
+        <small class="field-error" role="alert">@itemsError</small>
+    }
+    @for (var i = 0; i < _lines.Count; i++)
+    {
+        var index = i;
+        var line = _lines[index];
+        <div class="row" @key="line">
+            <FormField Label="Produk" For="@($"product-{index}")" Required Error="@(_fields[$"items[{index}].productId"] ?? StockMessage(line))">
+                <select id="@($"product-{index}")" @bind="line.ProductId" data-testid="@($"item-product-{index}")">
+                    <option value="@Guid.Empty">Pilih produk…</option>
+                    @foreach (var product in _products)
+                    {
+                        <option value="@product.Id">@product.Name · stok @product.StockQuantity · @Format.Money(product.Price)</option>
+                    }
+                </select>
+            </FormField>
+            <FormField Label="Jumlah" For="@($"quantity-{index}")" Required Error="@_fields[$"items[{index}].quantity"]">
+                <input id="@($"quantity-{index}")" type="number" min="1" @bind="line.Quantity" data-testid="@($"item-quantity-{index}")" />
+            </FormField>
+            <button type="button" class="btn" disabled="@(_lines.Count == 1)" aria-label="Hapus baris @(index + 1)" @onclick="() => _lines.RemoveAt(index)">Hapus</button>
+        </div>
+    }
+    <p><button type="button" class="btn" @onclick="() => _lines.Add(new Line())">+ Tambah barang</button></p>
+
+    <FormField Label="Alamat pengiriman" For="address" Required Error="@_fields["shippingAddress"]">
+        <textarea id="address" @bind="_shippingAddress" data-testid="shipping-address"></textarea>
+    </FormField>
+
+    <div class="spread">
+        <strong>Perkiraan total: @Format.Money(Total)</strong>
+        @* Disabled while the request runs. A click that still gets through reuses the same key, so it cannot create a second order. *@
+        <button type="submit" class="btn btn-primary" disabled="@_busy" aria-busy="@(_busy ? "true" : "false")" data-testid="submit-order">
+            @if (_busy)
+            {
+                <span class="spinner" aria-hidden="true"></span>
+            }
+            Buat order
+        </button>
+    </div>
+    <small class="field-help">Harga dan stok final ditentukan server saat order dibuat.</small>
+</form>
+
+@code {
+    private readonly List<Line> _lines = [new Line()];
+    private IReadOnlyList<ProductResponse> _products = [];
+    private IReadOnlyList<UserResponse> _customers = [];
+    private Guid _customerId;
+    private string _shippingAddress = string.Empty;
+    private ApiError? _error;
+    private FieldErrors _fields = FieldErrors.None;
+    private bool _busy;
+
+    // One key per intent to create this order: retries and repeated clicks reuse it, so the server creates at most one.
+    private string _idempotencyKey = Guid.NewGuid().ToString();
+
+    private decimal Total => _lines.Sum(l => l.Quantity * (_products.FirstOrDefault(p => p.Id == l.ProductId)?.Price ?? 0));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _customerId = Auth.User?.Id ?? Guid.Empty;
+        await LoadProductsAsync();
+        if (Auth.Has(Permissions.OrdersCreateAny))
+        {
+            _customerId = Guid.Empty;
+            var customers = await Api.GetAsync<PagedResponse<UserResponse>>($"users?role={SystemRoles.Customer}&isActive=true&pageSize=100");
+            _customers = customers.Value?.Items ?? [];
+            _error ??= customers.Error;
+        }
+    }
+
+    private async Task LoadProductsAsync()
+    {
+        var products = await Api.GetAsync<PagedResponse<ProductResponse>>("products?pageSize=100");
+        _products = products.Value?.Items ?? _products;
+        _error ??= products.Error;
+    }
+
+    private string? StockMessage(Line line) =>
+        _error is { Code: ErrorCodes.InsufficientStock } error && string.Equals(error.MetaText("productId"), line.ProductId.ToString(), StringComparison.OrdinalIgnoreCase)
+            ? $"Stok tidak cukup. Tersedia: {error.MetaText("available")}."
+            : null;
+
+    private async Task SubmitAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        // Exactly the body of the brief: customerId, items[{productId, quantity}], shippingAddress.
+        var request = new CreateOrderRequest(
+            _customerId, [.. _lines.Select(l => new CreateOrderItemRequest(l.ProductId, l.Quantity))], _shippingAddress);
+
+        // The same rules the server applies, so most mistakes are caught before a round trip.
+        _fields = FieldErrors.From(new CreateOrderRequestValidator().Validate(request));
+        _error = null;
+        if (_fields.Any)
+        {
+            return;
+        }
+
+        _busy = true;
+        var result = await Api.SendAsync<OrderResponse>(HttpMethod.Post, "orders", request, _idempotencyKey);
+        _busy = false;
+        if (result.Value is { } order)
+        {
+            Navigation.NavigateTo($"orders/{order.Id}{(result.Replayed ? "?replayed=true" : null)}");
+            return;
+        }
+
+        _error = result.Error;
+        _fields = FieldErrors.From(result.Error);
+        if (_error?.Code == ErrorCodes.InsufficientStock)
+        {
+            // Someone else bought it in the meantime: show the current stock.
+            await LoadProductsAsync();
+        }
+
+        if (_error is { Status: >= 400 and < 500 })
+        {
+            // The server refused this attempt for good, so a corrected form is a new attempt with a new key.
+            _idempotencyKey = Guid.NewGuid().ToString();
+        }
+    }
+
+    private sealed class Line
+    {
+        public Guid ProductId { get; set; }
+
+        public int Quantity { get; set; } = 1;
+    }
+}
