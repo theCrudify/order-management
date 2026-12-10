@@ -21,11 +21,12 @@ public static partial class AccountCommands
     }
 
     /// <returns>The process exit code.</returns>
-    public static async Task<int> RunAsync(WebApplication app, string[] args)
+    public static async Task<int> RunAsync(IServiceProvider services, IConfiguration configuration, string[] args)
     {
-        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(args);
-        await using var scope = app.Services.CreateAsyncScope();
+        await using var scope = services.CreateAsyncScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(AccountCommands).FullName!);
         var accounts = scope.ServiceProvider.GetRequiredService<AccountSeeder>();
         await scope.ServiceProvider.GetRequiredService<RbacSeeder>().SyncAsync(CancellationToken.None);
@@ -35,7 +36,7 @@ public static partial class AccountCommands
         {
             case CreateSuperAdmin:
                 var email = OptionValue(args, "--email");
-                var password = app.Configuration["Seed:SuperAdminPassword"];
+                var password = configuration["Seed:SuperAdminPassword"];
                 if (string.IsNullOrWhiteSpace(email) || !IsUsable(password))
                 {
                     LogMissingInput(logger, "--email <email> and Seed__SuperAdminPassword (at least 10 characters)");
@@ -47,7 +48,7 @@ public static partial class AccountCommands
                 return 0;
 
             case SeedDemoUsers:
-                var demoPassword = app.Configuration["Seed:DemoPassword"];
+                var demoPassword = configuration["Seed:DemoPassword"];
                 if (!IsUsable(demoPassword))
                 {
                     LogMissingInput(logger, "Seed__DemoPassword (at least 10 characters)");

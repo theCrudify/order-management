@@ -8,7 +8,6 @@ using OrderManagement.Api.Health;
 using OrderManagement.Api.Middleware;
 using OrderManagement.Api.OpenApi;
 using OrderManagement.Api.Security;
-using OrderManagement.Application.Abstractions;
 using OrderManagement.Common.Infrastructure;
 using OrderManagement.Contracts.Common;
 using OrderManagement.Database;
@@ -44,7 +43,6 @@ builder.Services.AddValidatorsFromAssemblyContaining<ContractsAssembly>(includeI
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<ExpiredDataCleanupService>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<ExpiredDataCleanupService>());
-builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 builder.Services.AddDatabase(builder.Configuration)
     .AddCommonModule()
     .AddIdentityModule()
@@ -127,7 +125,7 @@ app.MapOrderEndpoints();
 
 if (AccountCommands.IsCommand(args))
 {
-    return await AccountCommands.RunAsync(app, args);
+    return await AccountCommands.RunAsync(app.Services, app.Configuration, args);
 }
 
 await app.RunAsync();
