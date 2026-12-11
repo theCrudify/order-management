@@ -56,7 +56,7 @@ Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh
 | NFR 4 Error konsisten | `src/Api/ErrorHandling/` | `ErrorFormatTests.EveryError_HasTheSameShape` |
 | NFR 5 Logging + correlation ID | `src/Api/Middleware/CorrelationIdMiddleware.cs` | `CorrelationIdTests` |
 | NFR 6 Database relasional + migration | EF Core migrations + `database/schema.sql` | `MigrationTests` |
-| NFR 7 Test, minimal satu test concurrent | `tests/` | 28 test `Category=Concurrency` dari 702 test |
+| NFR 7 Test, minimal satu test concurrent | `tests/` | 33 test `Category=Concurrency` dari 710 test |
 
 ## 3. Cara menjalankan
 
@@ -378,7 +378,7 @@ Customer menyebutkan ID-nya, lalu satu pencarian log menemukan seluruh jejaknya.
 
 ## 11. Testing
 
-702 test: 208 unit, 438 integration (28 di antaranya concurrency), 47 komponen web, 9 browser.
+710 test: 216 unit, 438 integration (33 di antaranya concurrency), 47 komponen web, 9 browser.
 
 ```bash
 scripts/test.sh                # unit + integration + web
