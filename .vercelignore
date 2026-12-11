@@ -3,3 +3,5 @@ obj/
 .git/
 coverage/
 tests/
+docs/
+.github/
