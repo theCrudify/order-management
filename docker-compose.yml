@@ -1,4 +1,4 @@
-# Postgres lokal opsional, alternatif Supabase saat dev offline.
+# Postgres lokal opsional, alternatif Neon saat dev offline.
 services:
   postgres:
     image: postgres:17-alpine

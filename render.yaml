@@ -1,4 +1,4 @@
-# Render Blueprint: one free web service running the Dockerfile. The database is an existing Supabase project.
+# Render Blueprint: one free web service running the Dockerfile. The database is an existing Neon project.
 services:
   - type: web
     name: order-management

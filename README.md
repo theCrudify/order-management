@@ -4,7 +4,7 @@ REST API untuk mengelola order, stok, dan status pengiriman, dibuat untuk techni
 PT Adaya Solusi Teknologi. Fokusnya adalah empat hal yang dikeluhkan klien di soal: order ganda, stok minus,
 status yang tidak konsisten antar admin, dan error yang sulit dilacak.
 
-**Stack:** .NET 10 (ASP.NET Core Minimal API), EF Core 10 + Npgsql, PostgreSQL (Supabase), FluentValidation,
+**Stack:** .NET 10 (ASP.NET Core Minimal API), EF Core 10 + Npgsql, PostgreSQL (Neon), FluentValidation,
 Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh API yang sama di `/app`.
 
 **Demo:** _belum di-deploy_ (lihat [Deploy](#deploy)).
@@ -80,13 +80,13 @@ Password akun demo ditentukan saat seeding lewat `Seed__DemoPassword` (tidak ada
 ### Prasyarat
 
 - .NET SDK 10
-- PostgreSQL: project Supabase, atau Docker untuk PostgreSQL lokal
+- PostgreSQL: project Neon, atau Docker untuk PostgreSQL lokal
 - Docker juga dipakai integration test (Testcontainers), kecuali `OMS_TEST_POSTGRES` diisi
 
 ### Langkah
 
 ```bash
-# 1. Database: Supabase atau lokal:
+# 1. Database: Neon atau lokal:
 docker compose up -d
 
 # 2. Secret disimpan di luar repo
@@ -181,7 +181,7 @@ curl -s -X PATCH $BASE/orders/<id>/status -H "Authorization: Bearer $TOKEN" \
 
 ## 5. Pilihan database dan alasannya
 
-**PostgreSQL**, di-host di **Supabase**.
+**PostgreSQL**, di-host di **Neon**.
 
 - Inti solusi stok adalah `UPDATE … WHERE stock_quantity >= n RETURNING …`: satu statement yang memeriksa,
   memotong, dan mengembalikan harga sekaligus. PostgreSQL mengunci baris selama statement itu, sehingga tidak
@@ -192,9 +192,10 @@ curl -s -X PATCH $BASE/orders/<id>/status -H "Authorization: Bearer $TOKEN" \
 - Sequence untuk nomor order, index komposit untuk filter list, advisory lock untuk job pembersihan.
 - **Kenapa bukan SQLite:** satu penulis pada satu waktu, sehingga skenario concurrency di soal tidak teruji secara
   bermakna. **Kenapa bukan SQL Server:** sama mampunya, tetapi PostgreSQL gratis, mudah dijalankan di CI lewat
-  container, dan tersedia terkelola di Supabase.
-- **Supabase** dipakai murni sebagai PostgreSQL terkelola lewat Session pooler. Semua tabel ada di schema `oms`
-  (bukan `public`) dengan Row Level Security aktif tanpa policy, sehingga Data API Supabase tidak mengeksposnya.
+  container, dan tersedia terkelola (serverless) di Neon.
+- **Neon** dipakai murni sebagai PostgreSQL terkelola: paket gratis, region Singapura (sama dengan server aplikasi),
+  dan koneksi langsung (bukan pooler) supaya migration bisa mengambil lock-nya. Semua tabel ada di schema `oms`
+  (bukan `public`) dengan Row Level Security aktif tanpa policy, sehingga tidak ada yang terbaca lewat API database lain.
 
 Schema tersedia dalam dua bentuk yang setara: EF Core migration dan [`database/schema.sql`](database/schema.sql).
 
@@ -548,7 +549,7 @@ message broker untuk notifikasi; reservasi stok dengan batas waktu; keyset pagin
 
 ## Deploy
 
-Belum di-deploy. Repo ini siap di-deploy sebagai satu container (API + UI) ke Render dengan database di Supabase:
+Belum di-deploy. Repo ini siap di-deploy sebagai satu container (API + UI) ke Render dengan database di Neon:
 `Dockerfile` dan `render.yaml`.
 
 Bila sudah di-deploy: instance gratis tidur saat sepi, sehingga request pertama bisa memakan sekitar satu menit.
