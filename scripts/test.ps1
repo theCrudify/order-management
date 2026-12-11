@@ -29,7 +29,10 @@ elseif ($Web) { Run "Web.Tests" }
 elseif ($E2E) { Run "E2ETests" }
 elseif ($All) { WithoutBrowser; Run "E2ETests" }
 elseif ($Coverage) {
-    WithoutBrowser @("--", "--coverage", "--coverage-output-format", "cobertura", "--coverage-output", "coverage.cobertura.xml")
+    foreach ($project in "UnitTests", "IntegrationTests") {
+        Run $project @("--", "--coverage", "--coverage-output-format", "cobertura", "--coverage-output", "coverage.cobertura.xml")
+    }
+    Run "Web.Tests"
     dotnet tool restore
     dotnet reportgenerator `
         "-reports:tests/*/bin/*/*/TestResults/coverage.cobertura.xml" `

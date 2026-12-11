@@ -35,7 +35,10 @@ case "${1:-}" in
     run E2ETests
     ;;
   --coverage)
-    without_browser -- --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+    for project in UnitTests IntegrationTests; do
+      run "$project" -- --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml
+    done
+    run Web.Tests
     dotnet tool restore
     dotnet reportgenerator \
       "-reports:tests/*/bin/*/*/TestResults/coverage.cobertura.xml" \
