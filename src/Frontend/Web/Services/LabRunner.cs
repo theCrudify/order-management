@@ -18,9 +18,13 @@ namespace OrderManagement.Web.Services;
 /// </summary>
 public sealed class LabRunner(HttpClient http)
 {
+    public const int MaxNumber = 1000;
+    public const int MaxParallel = 20;
     private const string Address = "Jl. Merdeka No. 10, Bandung";
     private static readonly JsonSerializerOptions s_pretty = new(JsonSerializerOptions.Web) { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private readonly List<LabAccount> _accounts = [];
+    private long _signedInAt;
+    private int _tokenSeconds;
 
     public IReadOnlyList<LabAccount> Accounts => _accounts;
 
@@ -45,6 +49,8 @@ public sealed class LabRunner(HttpClient http)
     {
         ArgumentNullException.ThrowIfNull(emails);
         _accounts.Clear();
+        _signedInAt = Stopwatch.GetTimestamp();
+        _tokenSeconds = int.MaxValue;
         foreach (var email in emails)
         {
             using var response = await http.PostAsJsonAsync("auth/login", new LoginRequest(email, password));
@@ -52,6 +58,7 @@ public sealed class LabRunner(HttpClient http)
             {
                 var session = await response.Content.ReadFromJsonAsync<AuthResponse>(JsonSerializerOptions.Web);
                 _accounts.Add(new LabAccount(email, session!.AccessToken, session.User, Error: null));
+                _tokenSeconds = Math.Min(_tokenSeconds, session.ExpiresIn);
             }
             else
             {
@@ -59,6 +66,63 @@ public sealed class LabRunner(HttpClient http)
                 _accounts.Add(new LabAccount(email, Token: null, User: null, $"{error.Status} {error.Code}"));
             }
         }
+    }
+
+    /// <summary>
+    /// What stands in the way of a meaningful run with these numbers and the accounts signed in so far.
+    /// Nothing runs while there is an error; a warning only says what a case will not show.
+    /// </summary>
+    public (IReadOnlyList<string> Errors, IReadOnlyList<string> Warnings) Validate(LabSettings s)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        var errors = new List<string>();
+        var warnings = new List<string>();
+        void Require(bool ok, string message)
+        {
+            if (!ok)
+            {
+                errors.Add(message);
+            }
+        }
+
+        Require(s.Stock is >= 1 and <= MaxNumber, $"Stok awal harus antara 1 dan {MaxNumber}.");
+        Require(s.Quantity is >= 1 and <= MaxNumber, $"Unit per order harus antara 1 dan {MaxNumber}.");
+        Require(s.Parallel is >= 2 and <= MaxParallel, $"Request bersamaan harus antara 2 dan {MaxParallel}.");
+        Require(s.Quantity <= s.Stock, $"Unit per order ({s.Quantity}) melebihi stok awal ({s.Stock}): tidak ada order yang bisa dibuat.");
+
+        var signedIn = _accounts.Count(a => a.Token is not null);
+        if (signedIn == 0)
+        {
+            errors.Add("Belum ada akun yang login. Isi password, lalu klik Login dan isi token.");
+            return (errors, warnings);
+        }
+
+        Require(Stopwatch.GetElapsedTime(_signedInAt).TotalSeconds < _tokenSeconds - 30, "Token sudah kedaluwarsa. Klik Login dan isi token lagi.");
+        Require(Customers.Count > 0, "Tidak ada akun customer (izin membuat order) yang berhasil login.");
+        Require(Admins.Count > 0, "Tidak ada akun admin (izin konfirmasi, kirim, dan cancel) yang berhasil login.");
+        Require(StockKeeper is not null, "Tidak ada akun pengelola produk (izin products.manage) yang berhasil login: produk uji tidak bisa dibuat.");
+
+        if (_accounts.Count > signedIn)
+        {
+            warnings.Add($"{_accounts.Count - signedIn} akun gagal login dan tidak dipakai.");
+        }
+
+        if (Admins.Count == 1)
+        {
+            warnings.Add("Hanya satu admin yang login: Skenario B mengirim kedua perubahan sebagai admin yang sama.");
+        }
+
+        if (Customers.Count == 1)
+        {
+            warnings.Add("Hanya satu customer yang login: semua order Skenario A dikirim sebagai customer yang sama.");
+        }
+
+        if (s.Quantity >= 1 && s.Stock >= (long)s.Quantity * s.Parallel)
+        {
+            warnings.Add($"Stok {s.Stock} cukup untuk semua {s.Parallel} order: Skenario A tidak akan menunjukkan penolakan. Kecilkan stok atau tambah request.");
+        }
+
+        return (errors, warnings);
     }
 
     private Task<LabOutcome> StockRaceAsync(LabSettings s) => RunAsync("Skenario A: stok terbatas, order bersamaan", s.Stock, async scene =>

@@ -58,24 +58,47 @@
         <h2>2. Angka</h2>
         <div class="row">
             <FormField Label="Stok awal produk uji" For="lab-stock">
-                <input id="lab-stock" type="number" min="1" max="1000" data-testid="lab-stock" @bind="_stock" />
+                <input id="lab-stock" type="number" min="1" max="@LabRunner.MaxNumber" data-testid="lab-stock" @bind="_stock" />
             </FormField>
             <FormField Label="Unit per order" For="lab-quantity">
-                <input id="lab-quantity" type="number" min="1" max="1000" data-testid="lab-quantity" @bind="_quantity" />
+                <input id="lab-quantity" type="number" min="1" max="@LabRunner.MaxNumber" data-testid="lab-quantity" @bind="_quantity" />
             </FormField>
             <FormField Label="Request bersamaan" For="lab-parallel" Help="Dipakai Skenario A, B, dan C (2 sampai 20).">
-                <input id="lab-parallel" type="number" min="2" max="20" data-testid="lab-parallel" @bind="_parallel" />
+                <input id="lab-parallel" type="number" min="2" max="@LabRunner.MaxParallel" data-testid="lab-parallel" @bind="_parallel" />
             </FormField>
         </div>
     </section>
 
     <section class="card">
         <h2>3. Kasus</h2>
+        @{ var (errors, warnings) = Runner.Validate(Settings); }
+        @if (errors.Count > 0)
+        {
+            <Alert Severity="error" Title="Belum bisa dijalankan" TestId="lab-errors">
+                <ul>
+                    @foreach (var error in errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </Alert>
+        }
+        @if (warnings.Count > 0)
+        {
+            <Alert Severity="warning" Title="Perhatikan" TestId="lab-warnings">
+                <ul>
+                    @foreach (var warning in warnings)
+                    {
+                        <li>@warning</li>
+                    }
+                </ul>
+            </Alert>
+        }
         <p class="lab-cases">
-            <button type="button" class="btn btn-primary" disabled="@Blocked" data-testid="lab-run-all" @onclick="() => RunAsync(Runner.Cases)">Jalankan semua</button>
+            <button type="button" class="btn btn-primary" disabled="@(_busy || errors.Count > 0)" data-testid="lab-run-all" @onclick="() => RunAsync(Runner.Cases)">Jalankan semua</button>
             @foreach (var item in Runner.Cases)
             {
-                <button type="button" class="btn" disabled="@Blocked" @onclick="() => RunAsync([item])">@item.Title</button>
+                <button type="button" class="btn" disabled="@(_busy || errors.Count > 0)" @onclick="() => RunAsync([item])">@item.Title</button>
             }
         </p>
         @if (_busy)
@@ -149,7 +172,7 @@
     private bool _busy;
     private string? _error;
 
-    private bool Blocked => _busy || !Runner.Accounts.Any(a => a.Token is not null);
+    private LabSettings Settings => new(_stock, _quantity, _parallel);
 
     protected override void OnInitialized()
     {
@@ -167,7 +190,12 @@
     private Task RunAsync(IReadOnlyList<(string Title, Func<LabSettings, Task<LabOutcome>> Run)> cases) => GuardAsync(async () =>
     {
         _outcomes.Clear();
-        var settings = new LabSettings(Math.Clamp(_stock, 1, 1000), Math.Clamp(_quantity, 1, 1000), Math.Clamp(_parallel, 2, 20));
+        var settings = Settings;
+        if (Runner.Validate(settings).Errors.Count > 0)
+        {
+            return;
+        }
+
         foreach (var item in cases)
         {
             _outcomes.Add(await item.Run(settings));

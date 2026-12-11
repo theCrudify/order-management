@@ -57,7 +57,7 @@ Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh
 | NFR 4 Error konsisten | `src/Api/ErrorHandling/` | `ErrorFormatTests.EveryError_HasTheSameShape` |
 | NFR 5 Logging + correlation ID | `src/Api/Middleware/CorrelationIdMiddleware.cs` | `CorrelationIdTests` |
 | NFR 6 Database relasional + migration | EF Core migrations + `database/schema.sql` | `MigrationTests` |
-| NFR 7 Test, minimal satu test concurrent | `tests/` | 33 test `Category=Concurrency` dari 711 test; bisa juga dijalankan dari browser di `/app/lab` |
+| NFR 7 Test, minimal satu test concurrent | `tests/` | 33 test `Category=Concurrency` dari 719 test; bisa juga dijalankan dari browser di `/app/lab` |
 
 ## 3. Cara menjalankan
 
@@ -85,7 +85,10 @@ Halaman `/app/lab` menjalankan kasus-kasus soal terhadap API yang sebenarnya, ta
    (bisa diubah: akun mana dan berapa banyak) dan menyimpan token-nya di memori halaman. Link berbentuk
    `/app/lab#<password>` mengisi kolom password otomatis; bagian setelah `#` tidak pernah dikirim ke server.
 2. **Angka.** Stok awal produk uji, unit per order, dan jumlah request bersamaan (2 sampai 20).
-3. **Kasus.** Jalankan satu per satu atau **Jalankan semua**:
+3. **Kasus.** Jalankan satu per satu atau **Jalankan semua**. Sebelum mengirim apa pun, lab memeriksa prasyaratnya
+   dan tidak berjalan bila ada yang kurang: akun belum login atau token kedaluwarsa, tidak ada customer, admin,
+   atau pengelola produk, angka di luar batas, atau unit per order melebihi stok awal. Hal yang membuat sebuah
+   kasus kurang bermakna (misalnya stok cukup untuk semua order di Skenario A) ditampilkan sebagai peringatan.
 
 | Kasus | Yang dikirim | Yang diperiksa |
 |---|---|---|
@@ -419,7 +422,7 @@ Customer menyebutkan ID-nya, lalu satu pencarian log menemukan seluruh jejaknya.
 
 ## 11. Testing
 
-711 test: 216 unit, 438 integration (33 di antaranya concurrency), 47 komponen web, 10 browser.
+719 test: 216 unit, 438 integration (33 di antaranya concurrency), 55 komponen web, 10 browser.
 
 ```bash
 scripts/test.sh                # unit + integration + web
