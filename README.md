@@ -28,6 +28,7 @@ Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh
 13. [Di luar soal: login, RBAC, UI, performa](#13-di-luar-soal)
 14. [Trade-off dan keterbatasan](#14-trade-off-dan-keterbatasan)
 15. [Future work](#15-future-work)
+16. [Deploy dan konfigurasi](#deploy)
 
 ## 1. Masalah klien dan solusinya
 
@@ -59,6 +60,21 @@ Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh
 | NFR 7 Test, minimal satu test concurrent | `tests/` | 33 test `Category=Concurrency` dari 710 test |
 
 ## 3. Cara menjalankan
+
+### Mencoba demo tanpa memasang apa pun
+
+| Yang dibuka | Alamat |
+|---|---|
+| UI | https://order-management-flax-one.vercel.app/app |
+| Swagger UI | https://order-management-flax-one.vercel.app/swagger |
+| Health check | https://order-management-flax-one.vercel.app/health/ready |
+
+Login memakai akun demo pada tabel di bawah. Password-nya dikirim terpisah bersama link repo ini, karena tidak ada
+password yang disimpan di repo. Request pertama setelah demo lama tidak dipakai bisa memakan 5–15 detik.
+
+Alur yang bisa dicoba di UI: login sebagai `customer1@demo.local` → **Buat order** → pilih produk → kirim (stok
+produk berkurang). Login sebagai `admin1@demo.local` → buka order itu → **Konfirmasi**, lalu **Batalkan** (stok
+kembali). Riwayat status terlihat di halaman detail, dan setiap pesan error membawa correlation ID.
 
 ### Mulai cepat untuk reviewer
 
@@ -115,7 +131,8 @@ psql "postgresql://postgres:postgres@localhost:5432/oms" -f database/seed-demo.s
 dotnet run --project src/Api
 ```
 
-API ada di root (`/orders`, `/products`), UI di `/app`, Swagger UI di `/swagger` (aktif di Development).
+API ada di root (`/orders`, `/products`), UI di `/app`, Swagger UI di `/swagger` (aktif di Development, atau bila
+`ApiDocs__Enabled=true`). Daftar seluruh konfigurasi ada di bagian [Deploy](#deploy).
 
 ## 4. Daftar endpoint
 
@@ -383,9 +400,42 @@ Customer menyebutkan ID-nya, lalu satu pencarian log menemukan seluruh jejaknya.
 ```bash
 scripts/test.sh                # unit + integration + web
 scripts/test.sh --concurrency  # Skenario A, B, C dan race lain
+scripts/test.sh --web          # komponen web saja (tanpa database)
 scripts/test.sh --e2e          # browser (butuh browser, lihat komentar di script)
-scripts/test.sh --coverage     # + laporan coverage di ./coverage
+scripts/test.sh --all          # semuanya, termasuk browser
+scripts/test.sh --coverage     # unit + integration + web, dengan laporan coverage di ./coverage
 ```
+
+Di Windows: `scripts/test.ps1` dengan `-Concurrency`, `-Web`, `-E2E`, `-All`, atau `-Coverage`.
+
+**Tanpa Docker.** Integration test dan test browser menyalakan PostgreSQL lewat Testcontainers. Untuk memakai
+server PostgreSQL yang sudah ada (database test dibuat dan dihapus sendiri):
+
+```bash
+export OMS_TEST_POSTGRES="Host=127.0.0.1;Port=5432;Username=postgres;Password=..."
+E2E_BROWSER_CHANNEL=chrome scripts/test.sh --all   # memakai Chrome yang sudah terpasang
+```
+
+**Satu skenario atau satu kelas saja:**
+
+```bash
+dotnet test --project tests/OrderManagement.IntegrationTests -- --filter-method "*ScenarioA*"   # atau B, C
+dotnet test --project tests/OrderManagement.IntegrationTests -- --filter-class "*SoalContractTests"
+```
+
+**Smoke test terhadap server yang sudah di-deploy** (login, produk, buat order, cancel; meninggalkan satu produk
+`SMOKE-…` dan satu order yang sudah dibatalkan):
+
+```bash
+SMOKE_BASE_URL=https://order-management-flax-one.vercel.app SMOKE_PASSWORD='<password demo>' \
+  dotnet test --project tests/OrderManagement.SmokeTests
+```
+
+**Uji beban** (lokal, dengan pemeriksaan kebenaran data sesudahnya):
+`dotnet run -c Release --project tests/OrderManagement.LoadTests`.
+
+**CI.** Setiap push menjalankan `.github/workflows/ci.yml`: build dengan warning sebagai error, pemeriksaan format,
+pemeriksaan paket yang rentan, lalu unit, integration, web, dan test browser.
 
 | Lapisan | Alat | Menguji |
 |---|---|---|
@@ -405,7 +455,7 @@ hal terjadi bersamaan. Karena itu:
   tambahan apa pun tidak bisa diam-diam merusak yang diminta.
 - **`AccessMatrixTests` gagal bila ada endpoint baru tanpa aturan akses.**
 
-Coverage (line): semua Domain, Contracts, SharedKernel 100%; Application 97,9–100%; Infrastructure 95,8–98,6%; Api 96%.
+Coverage keseluruhan: line 97,3%, branch 90,2%. Per lapisan (line): semua Domain, Contracts, SharedKernel 100%; Application 97,9–100%; Infrastructure 95,8–98,6%; Api 96%.
 `Database` 47%: `OmsDbContextFactory` hanya dipakai `dotnet ef`, dan properti `DbSet` tidak dipakai karena repository memanggil `Set<T>()`.
 
 ## 12. Arsitektur
@@ -548,6 +598,17 @@ MFA; pengiriman token lewat email; kunci asimetris (RS256/ES256) + JWKS; SSO/OID
 message broker untuk notifikasi; reservasi stok dengan batas waktu; keyset pagination untuk list yang sangat besar.
 
 ## Deploy
+
+| Konfigurasi | Wajib | Isi |
+|---|---|---|
+| `ConnectionStrings__Default` | ya | Connection string PostgreSQL (contoh di [`.env.example`](.env.example)) |
+| `Auth__Jwt__SigningKey` | ya | Nilai acak minimal 32 byte, misalnya `openssl rand -base64 48` |
+| `Auth__AllowSelfRegistration` | tidak | `false` di demo: akun dibuat admin |
+| `ApiDocs__Enabled` | tidak | `true` untuk membuka Swagger UI di luar Development |
+| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | di balik proxy | `true`, supaya skema dan IP klien terbaca benar |
+| `Seed__SuperAdminPassword`, `Seed__DemoPassword` | hanya untuk CLI akun | Dipakai `create-superadmin` dan `seed-demo-users` |
+
+Tidak ada secret di repo: secara lokal semuanya di `dotnet user-secrets`, di server sebagai environment variable.
 
 Demo berjalan di Vercel (paket gratis) dengan database di Neon: https://order-management-flax-one.vercel.app.
 Sebuah fungsi Node di Vercel menjalankan hasil `dotnet publish` (self-contained, linux-x64) dan meneruskan setiap
