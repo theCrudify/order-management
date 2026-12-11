@@ -7,7 +7,7 @@ status yang tidak konsisten antar admin, dan error yang sulit dilacak.
 **Stack:** .NET 10 (ASP.NET Core Minimal API), EF Core 10 + Npgsql, PostgreSQL (Neon), FluentValidation,
 Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh API yang sama di `/app`.
 
-**Demo:** _belum di-deploy_ (lihat [Deploy](#deploy)).
+**Demo:** https://order-management-flax-one.vercel.app (UI di `/app`, Swagger di `/swagger`; lihat [Deploy](#deploy)).
 
 ![Halaman detail order](docs/img/order-detail.png)
 
@@ -549,8 +549,10 @@ message broker untuk notifikasi; reservasi stok dengan batas waktu; keyset pagin
 
 ## Deploy
 
-Belum di-deploy. Repo ini siap di-deploy sebagai satu container (API + UI) ke Render dengan database di Neon:
-`Dockerfile` dan `render.yaml`.
+Demo berjalan di Vercel (paket gratis) dengan database di Neon: https://order-management-flax-one.vercel.app.
+Sebuah fungsi Node di Vercel menjalankan hasil `dotnet publish` (self-contained, linux-x64) dan meneruskan setiap
+request ke sana, sehingga API dan UI tetap satu aplikasi yang sama. Untuk host yang menjalankan container,
+`Dockerfile` dan `render.yaml` juga disertakan.
 
-Bila sudah di-deploy: instance gratis tidur saat sepi, sehingga request pertama bisa memakan sekitar satu menit.
+Fungsi gratis tidur saat sepi, sehingga request pertama setelahnya bisa memakan sekitar 5–15 detik.
 Uji concurrency dan uji beban dijalankan lokal, bukan terhadap server demo.
