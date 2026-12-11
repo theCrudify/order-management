@@ -23,6 +23,13 @@ main { max-width: 1100px; margin: 0 auto; padding: var(--gap); }
 .spread { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); flex-wrap: wrap; margin-bottom: var(--gap); }
 .muted { color: var(--muted); } .right { text-align: right; } .nowrap { white-space: nowrap; }
 .narrow { max-width: 420px; margin: 3rem auto; }
+.narrow:has(.lab) { max-width: 1100px; margin: 1.5rem auto; }
+.lab h2 { font-size: 1.1rem; margin-top: 0; }
+.lab-cases { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lab pre { margin: .4rem 0; padding: .5rem; background: #f6f7f9; border-radius: var(--radius); max-height: 18rem; overflow: auto; font-size: .82em; white-space: pre-wrap; word-break: break-all; }
+.lab pre:empty { display: none; }
+.lab .lab-detail td { padding-top: 0; font-size: .9em; }
+.lab tr:has(+ .lab-detail) td { border-bottom: 0; }
 
 .btn { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .9rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; text-decoration: none; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }

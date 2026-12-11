@@ -57,7 +57,7 @@ Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh
 | NFR 4 Error konsisten | `src/Api/ErrorHandling/` | `ErrorFormatTests.EveryError_HasTheSameShape` |
 | NFR 5 Logging + correlation ID | `src/Api/Middleware/CorrelationIdMiddleware.cs` | `CorrelationIdTests` |
 | NFR 6 Database relasional + migration | EF Core migrations + `database/schema.sql` | `MigrationTests` |
-| NFR 7 Test, minimal satu test concurrent | `tests/` | 33 test `Category=Concurrency` dari 710 test |
+| NFR 7 Test, minimal satu test concurrent | `tests/` | 33 test `Category=Concurrency` dari 711 test; bisa juga dijalankan dari browser di `/app/lab` |
 
 ## 3. Cara menjalankan
 
@@ -66,6 +66,7 @@ Serilog, xUnit v3. Sebagai pelengkap ada UI Blazor WebAssembly yang di-host oleh
 | Yang dibuka | Alamat |
 |---|---|
 | UI | https://order-management-flax-one.vercel.app/app |
+| Lab pengujian | https://order-management-flax-one.vercel.app/app/lab |
 | Swagger UI | https://order-management-flax-one.vercel.app/swagger |
 | Health check | https://order-management-flax-one.vercel.app/health/ready |
 
@@ -75,6 +76,29 @@ password yang disimpan di repo. Request pertama setelah demo lama tidak dipakai 
 Alur yang bisa dicoba di UI: login sebagai `customer1@demo.local` → **Buat order** → pilih produk → kirim (stok
 produk berkurang). Login sebagai `admin1@demo.local` → buka order itu → **Konfirmasi**, lalu **Batalkan** (stok
 kembali). Riwayat status terlihat di halaman detail, dan setiap pesan error membawa correlation ID.
+
+### Lab pengujian: semua kasus soal dari satu halaman
+
+Halaman `/app/lab` menjalankan kasus-kasus soal terhadap API yang sebenarnya, tanpa harus login satu per satu:
+
+1. **Akun.** Isi password akun demo sekali, klik **Login dan isi token**. Lab login ke setiap akun di daftar
+   (bisa diubah: akun mana dan berapa banyak) dan menyimpan token-nya di memori halaman. Link berbentuk
+   `/app/lab#<password>` mengisi kolom password otomatis; bagian setelah `#` tidak pernah dikirim ke server.
+2. **Angka.** Stok awal produk uji, unit per order, dan jumlah request bersamaan (2 sampai 20).
+3. **Kasus.** Jalankan satu per satu atau **Jalankan semua**:
+
+| Kasus | Yang dikirim | Yang diperiksa |
+|---|---|---|
+| Skenario A | N order bersamaan dari beberapa customer untuk satu produk | jumlah 201 dan 422, stok akhir, tidak pernah minus |
+| Skenario B | Shipped dan Cancel bersamaan dari dua admin, dengan `If-Match` | tepat satu 200, sisanya 409, status dan stok akhir |
+| Skenario C | N submit bersamaan dengan `Idempotency-Key` yang sama | satu order, sisanya `Idempotent-Replayed`, stok terpotong sekali |
+| Alur status | Pending → Confirmed → Shipped → Delivered, lalu mencoba mengubahnya lagi | status akhir tidak bisa diubah (422) |
+| Cancel | order, cancel, cancel lagi | stok kembali tepat sekali |
+| Validasi dan error | stok kurang, quantity 0, tanpa key, tanpa token, tanpa izin, transisi tidak valid, key dipakai ulang | 422, 400, 400, 401, 403, 422, 422, 404 dan format error yang sama |
+
+Setiap kasus menampilkan pemeriksaannya (✓ atau ✗), lalu setiap request: pelaku, status, waktu, header yang dikirim,
+body, `X-Correlation-ID`, dan jawaban lengkapnya. Tiap kasus membuat produk ujinya sendiri bernama `LAB …`, jadi
+angkanya bisa ditebak dan data lain tidak tersentuh; produk dan order uji itu tertinggal di database.
 
 ### Mulai cepat untuk reviewer
 
@@ -395,7 +419,7 @@ Customer menyebutkan ID-nya, lalu satu pencarian log menemukan seluruh jejaknya.
 
 ## 11. Testing
 
-710 test: 216 unit, 438 integration (33 di antaranya concurrency), 47 komponen web, 9 browser.
+711 test: 216 unit, 438 integration (33 di antaranya concurrency), 47 komponen web, 10 browser.
 
 ```bash
 scripts/test.sh                # unit + integration + web
@@ -443,7 +467,7 @@ pemeriksaan paket yang rentan, lalu unit, integration, web, dan test browser.
 | Integration | `WebApplicationFactory`, Testcontainers PostgreSQL, Respawn | API asli terhadap PostgreSQL asli |
 | Concurrency | idem + `ConcurrentRunner` (barrier agar request benar-benar bersamaan) | Skenario A, B, C dan 13 race lain, diulang 20 putaran |
 | Komponen web | bUnit | Form order, halaman order, login, klien API terhadap server tiruan |
-| Browser | Playwright .NET | Empat masalah klien di browser sungguhan |
+| Browser | Playwright .NET | Empat masalah klien di browser sungguhan, dan lab pengujian menjalankan keenam kasusnya |
 
 **Kenapa test ini yang dipilih.** Risiko terbesar di soal bukan logika CRUD, melainkan apa yang terjadi saat dua
 hal terjadi bersamaan. Karena itu:
@@ -568,7 +592,7 @@ terkunci 15 menit setelah 5 kali gagal. Izin berbasis **permission**, bukan nama
 tanpa mengubah kode.
 
 **UI Blazor WebAssembly** di `/app`: daftar order dengan filter, form order, halaman detail dengan tombol sesuai
-`allowedTransitions` dari server, produk, akun, pengguna, dan role. Access token hanya di memori; refresh token di
+`allowedTransitions` dari server, produk, akun, pengguna, role, dan lab pengujian (`/app/lab`). Access token hanya di memori; refresh token di
 cookie HttpOnly.
 
 **Endpoint produk dan riwayat status**, supaya stok bisa dikelola dan perubahan status bisa diaudit.

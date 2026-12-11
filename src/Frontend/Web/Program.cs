@@ -11,5 +11,6 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(new Uri(builder.HostEnvironment.BaseAddress), "/") });
 builder.Services.AddScoped<AuthState>();
 builder.Services.AddScoped<ApiClient>();
+builder.Services.AddScoped<LabRunner>();
 
 await builder.Build().RunAsync();

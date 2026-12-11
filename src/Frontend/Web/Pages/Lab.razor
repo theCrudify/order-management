@@ -1,0 +1,200 @@
+@page "/lab"
+@layout PublicLayout
+@inject LabRunner Runner
+@inject NavigationManager Navigation
+
+<PageTitle>Lab pengujian · Order Management</PageTitle>
+<div class="lab">
+    <h1>Lab pengujian</h1>
+    <p class="muted">
+        Menjalankan kasus-kasus di soal terhadap API yang sebenarnya, sebagai beberapa pengguna sekaligus, lalu
+        menampilkan setiap request, jawabannya, dan perubahan stok. Setiap kasus membuat produk ujinya sendiri
+        (bernama <code>LAB …</code>), jadi data lain tidak tersentuh. <a href="login">Ke halaman masuk</a>
+    </p>
+
+    <section class="card">
+        <h2>1. Akun</h2>
+        <div class="row">
+            <FormField Label="Akun yang dipakai, satu email per baris" For="lab-emails"
+                       Help="Peran dibaca dari izin tiap akun: customer membuat order, admin mengubah status, pengelola produk membuat produk uji.">
+                <textarea id="lab-emails" rows="5" data-testid="lab-emails" @bind="_emails"></textarea>
+            </FormField>
+            <FormField Label="Password akun-akun itu" For="lab-password" Help="Token tiap akun diambil otomatis dan hanya disimpan di memori halaman ini (berlaku 15 menit).">
+                <input id="lab-password" type="password" autocomplete="off" data-testid="lab-password" @bind="_password" />
+            </FormField>
+        </div>
+        <p><button type="button" class="btn btn-primary" disabled="@_busy" data-testid="lab-login" @onclick="SignInAsync">Login dan isi token</button></p>
+        @if (Runner.Accounts.Count > 0)
+        {
+            <div class="table-wrap">
+                <table class="table" data-testid="lab-accounts">
+                    <thead><tr><th>Akun</th><th>Nama</th><th>Peran</th><th>Token</th></tr></thead>
+                    <tbody>
+                        @foreach (var account in Runner.Accounts)
+                        {
+                            <tr>
+                                <td>@account.Email</td>
+                                <td>@account.User?.FullName</td>
+                                <td>@(account.User is { } user ? string.Join(", ", user.Roles) : null)</td>
+                                <td>
+                                    @if (account.Token is { } token)
+                                    {
+                                        <Badge Text="terisi" Tone="success" /> <code>@token[..16]…</code>
+                                    }
+                                    else
+                                    {
+                                        <Badge Text="@($"gagal: {account.Error}")" Tone="danger" />
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card">
+        <h2>2. Angka</h2>
+        <div class="row">
+            <FormField Label="Stok awal produk uji" For="lab-stock">
+                <input id="lab-stock" type="number" min="1" max="1000" data-testid="lab-stock" @bind="_stock" />
+            </FormField>
+            <FormField Label="Unit per order" For="lab-quantity">
+                <input id="lab-quantity" type="number" min="1" max="1000" data-testid="lab-quantity" @bind="_quantity" />
+            </FormField>
+            <FormField Label="Request bersamaan" For="lab-parallel" Help="Dipakai Skenario A, B, dan C (2 sampai 20).">
+                <input id="lab-parallel" type="number" min="2" max="20" data-testid="lab-parallel" @bind="_parallel" />
+            </FormField>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>3. Kasus</h2>
+        <p class="lab-cases">
+            <button type="button" class="btn btn-primary" disabled="@Blocked" data-testid="lab-run-all" @onclick="() => RunAsync(Runner.Cases)">Jalankan semua</button>
+            @foreach (var item in Runner.Cases)
+            {
+                <button type="button" class="btn" disabled="@Blocked" @onclick="() => RunAsync([item])">@item.Title</button>
+            }
+        </p>
+        @if (_busy)
+        {
+            <p class="muted"><span class="spinner" aria-hidden="true"></span> Menjalankan…</p>
+        }
+        @if (_error is not null)
+        {
+            <Alert Severity="error">@_error</Alert>
+        }
+        @if (_outcomes.Count > 0 && !_busy)
+        {
+            <p data-testid="lab-summary"><strong>@_outcomes.Count(o => o.Passed) dari @_outcomes.Count kasus sesuai harapan.</strong></p>
+        }
+    </section>
+
+    @foreach (var outcome in _outcomes)
+    {
+        <section class="card" data-testid="lab-outcome">
+            <h2>@outcome.Title <Badge Text="@(outcome.Passed ? "Sesuai harapan" : "Tidak sesuai")" Tone="@(outcome.Passed ? "success" : "danger")" /></h2>
+            <ul>
+                @foreach (var check in outcome.Checks)
+                {
+                    <li>@(check.Ok ? "✓" : "✗") @check.Text</li>
+                }
+            </ul>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead><tr><th>Langkah</th><th>Pelaku</th><th>Request</th><th>Status</th><th class="right">ms</th></tr></thead>
+                    <tbody>
+                        @foreach (var call in outcome.Calls)
+                        {
+                            <tr>
+                                <td>@call.Step</td>
+                                <td>@call.Actor</td>
+                                <td class="nowrap"><code>@call.Method @call.Path</code></td>
+                                <td class="nowrap">
+                                    <Badge Text="@call.Status.ToString(System.Globalization.CultureInfo.InvariantCulture)" Tone="@(call.AsExpected ? (call.Status < 400 ? "success" : "warning") : "danger")" />
+                                    @if (!call.AsExpected)
+                                    {
+                                        <span> harapan @call.Expected</span>
+                                    }
+                                </td>
+                                <td class="right">@call.ElapsedMs</td>
+                            </tr>
+                            <tr class="lab-detail">
+                                <td colspan="5">
+                                    <details>
+                                        <summary>request dan respons</summary>
+                                        <pre>@call.Request</pre>
+                                        <pre>@call.Headers</pre>
+                                        <pre>@call.Response</pre>
+                                    </details>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private readonly List<LabOutcome> _outcomes = [];
+    private string _emails = "customer1@demo.local\ncustomer2@demo.local\nadmin1@demo.local\nadmin2@demo.local\nwarehouse1@demo.local";
+    private string _password = string.Empty;
+    private int _stock = 15;
+    private int _quantity = 10;
+    private int _parallel = 2;
+    private bool _busy;
+    private string? _error;
+
+    private bool Blocked => _busy || !Runner.Accounts.Any(a => a.Token is not null);
+
+    protected override void OnInitialized()
+    {
+        // A link may carry the password after "#": that part of an address is never sent to a server.
+        var fragment = new Uri(Navigation.Uri).Fragment;
+        if (fragment.Length > 1)
+        {
+            _password = Uri.UnescapeDataString(fragment[1..]);
+        }
+    }
+
+    private Task SignInAsync() => GuardAsync(() => Runner.SignInAsync(
+        _emails.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(8), _password));
+
+    private Task RunAsync(IReadOnlyList<(string Title, Func<LabSettings, Task<LabOutcome>> Run)> cases) => GuardAsync(async () =>
+    {
+        _outcomes.Clear();
+        var settings = new LabSettings(Math.Clamp(_stock, 1, 1000), Math.Clamp(_quantity, 1, 1000), Math.Clamp(_parallel, 2, 20));
+        foreach (var item in cases)
+        {
+            _outcomes.Add(await item.Run(settings));
+            StateHasChanged();
+        }
+    });
+
+    private async Task GuardAsync(Func<Task> action)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Server tidak dapat dihubungi. Periksa koneksi, lalu coba lagi.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
