@@ -1,0 +1,8 @@
+{
+  "framework": null,
+  "installCommand": "curl -sSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh && bash /tmp/dotnet-install.sh --jsonfile global.json --install-dir /tmp/dotnet",
+  "buildCommand": "/tmp/dotnet/dotnet publish src/Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -o app && mkdir -p public && echo ok > public/.keep",
+  "outputDirectory": "public",
+  "functions": { "api/index.js": { "includeFiles": "app/**", "maxDuration": 60, "memory": 1024 } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
+}

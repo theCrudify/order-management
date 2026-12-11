@@ -635,9 +635,10 @@ message broker untuk notifikasi; reservasi stok dengan batas waktu; keyset pagin
 Tidak ada secret di repo: secara lokal semuanya di `dotnet user-secrets`, di server sebagai environment variable.
 
 Demo berjalan di Vercel (paket gratis) dengan database di Neon: https://order-management-flax-one.vercel.app.
-Sebuah fungsi Node di Vercel menjalankan hasil `dotnet publish` (self-contained, linux-x64) dan meneruskan setiap
-request ke sana, sehingga API dan UI tetap satu aplikasi yang sama. Untuk host yang menjalankan container,
-`Dockerfile` dan `render.yaml` juga disertakan.
+Vercel tidak menjalankan .NET secara langsung, jadi [`vercel.json`](vercel.json) memasang .NET SDK saat build dan
+menjalankan `dotnet publish` (self-contained, linux-x64), lalu fungsi Node di [`api/index.js`](api/index.js)
+menyalakan hasilnya dan meneruskan setiap request ke sana. API dan UI tetap satu aplikasi yang sama. Setiap push ke
+`main` di-deploy otomatis. Untuk host yang menjalankan container, `Dockerfile` dan `render.yaml` juga disertakan.
 
 Fungsi gratis tidur saat sepi, sehingga request pertama setelahnya bisa memakan sekitar 5–15 detik.
 Uji concurrency dan uji beban dijalankan lokal, bukan terhadap server demo.

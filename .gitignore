@@ -11,3 +11,4 @@ BenchmarkDotNet.Artifacts/
 .env.*
 !.env.example
 appsettings.*.local.json
+.vercel
