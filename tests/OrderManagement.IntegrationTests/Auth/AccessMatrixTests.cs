@@ -12,10 +12,11 @@ namespace OrderManagement.IntegrationTests.Auth;
 
 /// <summary>
 /// Who may call what. The table is written out by hand on purpose: it is the specification, and it must not
-/// be derived from the role definitions it is checking. Every new endpoint adds a row here.
+/// be derived from the role definitions it is checking. Every new endpoint adds a row here. Each case starts from
+/// a reset database, so a test that edits a role cannot change what this one sees.
 /// </summary>
 [Collection(ApiTests.Name)]
-public sealed partial class AccessMatrixTests(IntegrationApiFactory factory)
+public sealed partial class AccessMatrixTests(IntegrationApiFactory factory) : ApiTestBase(factory)
 {
     private const string Anonymous = "Anonymous";
     private const string SignedIn = "NoRole,CustomerA,CustomerB,Warehouse,Admin,SuperAdmin";
@@ -82,7 +83,7 @@ public sealed partial class AccessMatrixTests(IntegrationApiFactory factory)
     public async Task Endpoint_AdmitsExactlyTheActorsInTheMatrix(string method, string path, string actor, bool allowed)
     {
         var isAnonymous = string.Equals(actor, Anonymous, StringComparison.Ordinal);
-        using var client = isAnonymous ? factory.CreateAnonymousClient() : await factory.CreateClientAsAsync(UserFor(actor));
+        using var client = isAnonymous ? Factory.CreateAnonymousClient() : await Factory.CreateClientAsAsync(UserFor(actor));
 
         // An unknown id and an empty body: enough to pass or fail authorization without changing any data.
         using var response = await client.SendAsync(
@@ -106,7 +107,7 @@ public sealed partial class AccessMatrixTests(IntegrationApiFactory factory)
     [Fact]
     public void Matrix_CoversEveryProtectedEndpoint()
     {
-        var mapped = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var mapped = Factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is null && !e.RoutePattern.RawText!.StartsWith("/_test", StringComparison.Ordinal))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? [])
                 .Select(method => $"{method} {RouteParameter().Replace(e.RoutePattern.RawText!, "{id}").TrimEnd('/')}"))
