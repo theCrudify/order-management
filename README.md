@@ -126,7 +126,30 @@ Password akun demo ditentukan saat seeding lewat `Seed__DemoPassword` (tidak ada
 - PostgreSQL: project Neon, atau Docker untuk PostgreSQL lokal
 - Docker juga dipakai integration test (Testcontainers), kecuali `OMS_TEST_POSTGRES` diisi
 
-### Langkah
+### Satu perintah
+
+```bash
+git clone https://github.com/theCrudify/order-management.git
+cd order-management
+scripts/setup.sh          # Windows: pwsh scripts/setup.ps1
+```
+
+Skrip itu menyalakan PostgreSQL lewat Docker, membuat schema, mengisi data awal (role, permission, 12 produk),
+membuat akun SuperAdmin dan 10 akun demo, mengisi 30 order contoh, lalu menjalankan aplikasi di
+`http://localhost:5080`. Password dibuat acak, ditampilkan di akhir bersama link Lab yang sudah berisi password,
+dan disimpan di `.env` (tidak ikut git). Menjalankannya lagi aman: data yang sudah ada tidak diubah, jadi perintah
+yang sama dipakai untuk menyalakan aplikasi berikutnya. `--no-run` (`-NoRun`) menyiapkan semuanya tanpa menjalankan
+aplikasi.
+
+Tanpa Docker, arahkan ke server PostgreSQL yang sudah ada (butuh `psql`); database-nya dibuat otomatis:
+
+```bash
+PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=... PGDATABASE=oms scripts/setup.sh
+```
+
+### Langkah manual
+
+Isi skrip di atas, satu per satu:
 
 ```bash
 # 1. Database: Neon atau lokal:
