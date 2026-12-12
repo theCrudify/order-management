@@ -2,8 +2,11 @@
 # Sets the project up from a fresh clone and starts it: database, schema, seed data and accounts.
 #   scripts/setup.sh            do everything, then run the application on http://localhost:5080
 #   scripts/setup.sh --no-run   do everything, but do not start the application
-# Needs the .NET SDK and Docker. Without Docker, use a PostgreSQL server you already have (psql must be installed):
-#   PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=... PGDATABASE=oms scripts/setup.sh
+# Needs the .NET SDK and PostgreSQL. The database is, in this order:
+#   - the server named by PGHOST, PGPORT, PGUSER, PGPASSWORD and PGDATABASE, when PGHOST is set (needs psql):
+#       PGPASSWORD=... PGHOST=127.0.0.1 scripts/setup.sh
+#   - PostgreSQL started with Docker, when Docker is installed
+#   - the PostgreSQL server on localhost:5432, user postgres, password postgres (needs psql)
 # The settings and the generated passwords are written to .env, which git ignores. Running the script again
 # reuses that file and changes no existing data, so it is also the command that starts the application later.
 set -euo pipefail
@@ -12,8 +15,8 @@ cd "$(dirname "$0")/.."
 random() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
 
 if [ ! -f .env ]; then
-  docker=1
-  [ -n "${PGHOST:-}" ] && docker=0
+  docker=0
+  [ -z "${PGHOST:-}" ] && docker compose version > /dev/null 2>&1 && docker=1
   host=${PGHOST:-localhost} port=${PGPORT:-5432} user=${PGUSER:-postgres}
   password=${PGPASSWORD:-postgres} database=${PGDATABASE:-oms}
   cat > .env <<ENV
@@ -38,6 +41,10 @@ if [ "$SETUP_DOCKER" = 1 ]; then
   docker compose up -d --wait
   sql() { docker compose exec -T postgres psql -U "$PGUSER" -d "$PGDATABASE" -q -v ON_ERROR_STOP=1 < "$1"; }
 else
+  psql -d postgres -qc "select 1" > /dev/null || {
+    echo "Cannot reach PostgreSQL at $PGHOST:$PGPORT as $PGUSER. Delete .env, then set PGHOST, PGPORT, PGUSER and PGPASSWORD and run this again." >&2
+    exit 1
+  }
   sql() { psql -q -v ON_ERROR_STOP=1 < "$1"; }
 fi
 

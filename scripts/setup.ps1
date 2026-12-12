@@ -1,8 +1,11 @@
 # Sets the project up from a fresh clone and starts it: database, schema, seed data and accounts.
 #   scripts/setup.ps1          do everything, then run the application on http://localhost:5080
 #   scripts/setup.ps1 -NoRun   do everything, but do not start the application
-# Needs the .NET SDK and Docker. Without Docker, use a PostgreSQL server you already have (psql must be installed):
-#   $env:PGHOST = "127.0.0.1"; $env:PGPORT = "5432"; $env:PGUSER = "postgres"; $env:PGPASSWORD = "..."; $env:PGDATABASE = "oms"
+# Needs the .NET SDK and PostgreSQL. The database is, in this order:
+#   - the server named by PGHOST, PGPORT, PGUSER, PGPASSWORD and PGDATABASE, when PGHOST is set (needs psql):
+#       $env:PGHOST = "127.0.0.1"; $env:PGPASSWORD = "..."
+#   - PostgreSQL started with Docker, when Docker is installed
+#   - the PostgreSQL server on localhost:5432, user postgres, password postgres (needs psql)
 # The settings and the generated passwords are written to .env, which git ignores. Running the script again
 # reuses that file and changes no existing data, so it is also the command that starts the application later.
 param([switch]$NoRun)
@@ -20,7 +23,7 @@ function Check { if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
 function Or([string]$Value, [string]$Default) { if ($Value) { $Value } else { $Default } }
 
 if (-not (Test-Path .env)) {
-    $docker = if ($env:PGHOST) { 0 } else { 1 }
+    $docker = if (-not $env:PGHOST -and (Get-Command docker -ErrorAction SilentlyContinue)) { 1 } else { 0 }
     $pgHost = Or $env:PGHOST "localhost"
     $port = Or $env:PGPORT "5432"
     $user = Or $env:PGUSER "postgres"
@@ -56,6 +59,12 @@ function Sql([string]$File) {
 }
 
 if ($env:SETUP_DOCKER -eq "1") { docker compose up -d --wait; Check }
+else {
+    psql -d postgres -qc "select 1" | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Cannot reach PostgreSQL at $($env:PGHOST):$($env:PGPORT) as $($env:PGUSER). Delete .env, then set PGHOST, PGPORT, PGUSER and PGPASSWORD and run this again."
+    }
+}
 dotnet tool restore; Check
 dotnet build; Check
 dotnet ef database update -p src/Database -s src/Api --no-build; Check

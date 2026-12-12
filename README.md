@@ -123,7 +123,7 @@ Password akun demo ditentukan saat seeding lewat `Seed__DemoPassword` (tidak ada
 ### Prasyarat
 
 - .NET SDK 10
-- PostgreSQL: project Neon, atau Docker untuk PostgreSQL lokal
+- PostgreSQL: yang sudah terpasang (beserta `psql`), Docker, atau project Neon. Docker tidak wajib
 - Docker juga dipakai integration test (Testcontainers), kecuali `OMS_TEST_POSTGRES` diisi
 
 ### Satu perintah
@@ -134,18 +134,22 @@ cd order-management
 scripts/setup.sh          # Windows: pwsh scripts/setup.ps1
 ```
 
-Skrip itu menyalakan PostgreSQL lewat Docker, membuat schema, mengisi data awal (role, permission, 12 produk),
+Skrip itu menyiapkan database (lihat di bawah), membuat schema, mengisi data awal (role, permission, 12 produk),
 membuat akun SuperAdmin dan 10 akun demo, mengisi 30 order contoh, lalu menjalankan aplikasi di
 `http://localhost:5080`. Password dibuat acak, ditampilkan di akhir bersama link Lab yang sudah berisi password,
 dan disimpan di `.env` (tidak ikut git). Menjalankannya lagi aman: data yang sudah ada tidak diubah, jadi perintah
 yang sama dipakai untuk menyalakan aplikasi berikutnya. `--no-run` (`-NoRun`) menyiapkan semuanya tanpa menjalankan
 aplikasi.
 
-Tanpa Docker, arahkan ke server PostgreSQL yang sudah ada (butuh `psql`); database-nya dibuat otomatis:
+Database yang dipakai, menurut urutan ini:
 
-```bash
-PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=... PGDATABASE=oms scripts/setup.sh
-```
+1. Server PostgreSQL yang Anda tunjuk, bila `PGHOST` diisi. Database-nya dibuat otomatis:
+   `PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=... PGDATABASE=oms scripts/setup.sh`
+2. PostgreSQL di Docker (`docker compose`), bila Docker terpasang.
+3. PostgreSQL di `localhost:5432` dengan user `postgres` dan password `postgres`, bila Docker tidak ada.
+
+Pilihan 1 dan 3 membutuhkan `psql`. Bila server tidak bisa dihubungi, skrip berhenti sebelum membuat apa pun dan
+menyebutkan variabel yang perlu diisi.
 
 ### Langkah manual
 
